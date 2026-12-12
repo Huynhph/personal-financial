@@ -1,0 +1,30 @@
+{
+  "name": "Ví Túi Tiền — Quản lý chi tiêu",
+  "short_name": "Ví Túi Tiền",
+  "description": "Ứng dụng PWA quản lý chi tiêu hàng ngày, chia túi tiền, định kỳ hàng tháng và thống kê theo danh mục.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F2F2F7",
+  "theme_color": "#007AFF",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
