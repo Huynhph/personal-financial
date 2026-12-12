@@ -353,8 +353,8 @@ function renderBarChartSVG(buckets) {
     const y = padT + plotH * (1 - frac);
     const val = maxVal * frac;
     return `
-      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="#F1F5F9" stroke-width="1"/>
-      <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#94A3B8">${frac === 0 ? '0' : formatShortVND(val)}</text>
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="var(--divider)" stroke-width="1"/>
+      <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--light)">${frac === 0 ? '0' : formatShortVND(val)}</text>
     `;
   }).join('');
 
@@ -363,19 +363,21 @@ function renderBarChartSVG(buckets) {
     const cx = padL + slotW * i + slotW / 2;
     const x = cx - barW / 2;
     const y = padT + plotH - bh;
+    const rh = Math.max(bh, b.value > 0 ? 4 : 0);
     return `
-      <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(bh, b.value > 0 ? 3 : 0).toFixed(1)}" rx="5" fill="#007AFF"/>
-      ${b.value > 0 && buckets.length <= 7 ? `<text x="${cx.toFixed(1)}" y="${Math.max(10, y - 4).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="600" fill="#475569">${formatShortVND(b.value)}</text>` : ''}
-      <text x="${cx.toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="9" fill="#64748B">${b.label}</text>
+      <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${rh.toFixed(1)}" rx="7" fill="url(#glassBarGrad)"/>
+      ${b.value > 0 && buckets.length <= 7 ? `<text x="${cx.toFixed(1)}" y="${Math.max(10, y - 5).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--text-2)">${formatShortVND(b.value)}</text>` : ''}
+      <text x="${cx.toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="9" font-weight="600" fill="var(--muted)">${b.label}</text>
     `;
   }).join('');
 
-  return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block;height:auto;">${gridLines}${bars}</svg>`;
+  const defs = `<defs><linearGradient id="glassBarGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#5AC8FA"/><stop offset="45%" stop-color="#0A84FF"/><stop offset="100%" stop-color="#0055D4"/></linearGradient></defs>`;
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block;height:auto;">${defs}${gridLines}${bars}</svg>`;
 }
 
 function renderDonutChartSVG(catRows, totalExp) {
   if (!catRows.length || totalExp <= 0) {
-    return '<p style="text-align:center;font-size:12px;color:#94A3B8;padding:24px 0;">Chưa có dữ liệu chi tiêu</p>';
+    return '<p style="text-align:center;font-size:12px;color:var(--light);padding:24px 0;">Chưa có dữ liệu chi tiêu</p>';
   }
   const r = 48;
   const cx = 62;
@@ -394,19 +396,19 @@ function renderDonutChartSVG(catRows, totalExp) {
     <div class="legend-item">
       <div class="legend-left">
         <span class="legend-dot" style="background:${row.cat.color}"></span>
-        <span class="truncate" style="color:#334155;font-weight:500;">${row.cat.name}</span>
+        <span class="truncate" style="color:var(--text-2);font-weight:600;">${row.cat.name}</span>
       </div>
-      <span class="tabular-nums" style="color:#0F172A;font-weight:700;flex-shrink:0;">${row.pct.toFixed(0)}%</span>
+      <span class="tabular-nums" style="color:var(--text);font-weight:700;flex-shrink:0;">${row.pct.toFixed(0)}%</span>
     </div>
   `).join('');
 
   return `
     <div class="donut-wrap">
       <svg viewBox="0 0 124 124" width="124" height="124" style="flex-shrink:0;">
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#F1F5F9" stroke-width="20"/>
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--track-bg)" stroke-width="20"/>
         ${segments}
-        <text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="9" fill="#94A3B8" font-weight="600">Tổng chi</text>
-        <text x="${cx}" y="${cy + 11}" text-anchor="middle" font-size="11.5" fill="#0F172A" font-weight="800">${formatShortVND(totalExp)}</text>
+        <text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="9" fill="var(--muted)" font-weight="600">Tổng chi</text>
+        <text x="${cx}" y="${cy + 11}" text-anchor="middle" font-size="11.5" fill="var(--text)" font-weight="800">${formatShortVND(totalExp)}</text>
       </svg>
       <div class="donut-legend">${legend}</div>
     </div>
@@ -516,7 +518,7 @@ function renderHomeView() {
     .slice(0, 25);
 
   const txListHTML = filteredTx.length === 0
-    ? '<div class="ios-card" style="padding:28px;text-align:center;font-size:13px;color:#94A3B8;">Chưa có giao dịch nào trong túi này.</div>'
+    ? '<div class="ios-card" style="padding:28px;text-align:center;font-size:13px;color:var(--light);">Chưa có giao dịch nào trong túi này.</div>'
     : renderGroupedTransactions(filteredTx);
 
   return `
@@ -552,7 +554,7 @@ function renderHomeView() {
 
     <section>
       <div class="section-head">
-        <h2 class="section-title">Giao dịch gần đây ${state.selectedPocketFilter !== 'all' ? `<span style="font-size:12px;font-weight:500;color:#64748B;">(${escapeHtml(getPocketName(state.selectedPocketFilter))})</span>` : ''}</h2>
+        <h2 class="section-title">Giao dịch gần đây ${state.selectedPocketFilter !== 'all' ? `<span style="font-size:12px;font-weight:500;color:var(--muted);">(${escapeHtml(getPocketName(state.selectedPocketFilter))})</span>` : ''}</h2>
         <button type="button" class="link-btn" onclick="switchTab('reports')">Xem báo cáo</button>
       </div>
       ${txListHTML}
@@ -581,14 +583,14 @@ function renderGroupedTransactions(txs) {
         amountText = `+${formatVND(tx.amount)}`;
         amountClass = 'text-emerald';
         title = tx.note || 'Thu Nhập';
-        iconHtml = '<span class="emoji-badge-lg" style="background:#ECFDF5;color:#059669;">↙</span>';
+        iconHtml = '<span class="emoji-badge-lg" style="background:var(--pill-green-bg);color:var(--emerald);">↙</span>';
       } else if (tx.type === 'transfer') {
         const toPocket = state.pockets.find(p => p.id === tx.toPocketId);
         amountText = formatVND(tx.amount);
         amountClass = 'text-blue';
         title = tx.note || 'Chuyển giữa các túi';
         sub = `${pocket ? pocket.name : '?'} → ${toPocket ? toPocket.name : '?'}`;
-        iconHtml = '<span class="emoji-badge-lg" style="background:#EFF6FF;color:#007AFF;">⇄</span>';
+        iconHtml = '<span class="emoji-badge-lg" style="background:var(--pill-blue-bg);color:var(--blue);">⇄</span>';
       }
 
       return `
@@ -609,7 +611,7 @@ function renderGroupedTransactions(txs) {
       <div class="tx-group">
         <div class="tx-group-head">
           <span>${formatDateVN(date)}</span>
-          ${daySum > 0 ? `<span class="tabular-nums" style="color:#94A3B8;">Chi: ${formatVND(daySum)}</span>` : ''}
+          ${daySum > 0 ? `<span class="tabular-nums" style="color:var(--light);">Chi: ${formatVND(daySum)}</span>` : ''}
         </div>
         <div class="ios-card" style="overflow:hidden;">${rows}</div>
       </div>
@@ -691,7 +693,7 @@ function renderReportsView() {
     .sort((a, b) => b.amount - a.amount);
 
   const categoryTableHTML = catRows.length === 0
-    ? '<div style="padding:24px;text-align:center;font-size:12px;color:#94A3B8;">Không có khoản chi nào trong kỳ này.</div>'
+    ? '<div style="padding:24px;text-align:center;font-size:12px;color:var(--light);">Không có khoản chi nào trong kỳ này.</div>'
     : `
       <table class="report-table">
         <thead>
@@ -709,14 +711,14 @@ function renderReportsView() {
                 <div style="display:flex;align-items:center;gap:8px;">
                   <span class="emoji-badge" style="width:28px;height:28px;font-size:14px;background:${row.cat.bg}">${row.cat.icon}</span>
                   <div style="min-width:0;">
-                    <div class="truncate" style="font-weight:600;color:#1E293B;">${row.cat.name}</div>
+                    <div class="truncate" style="font-weight:600;color:var(--text);">${row.cat.name}</div>
                     <div class="bar-track"><div class="bar-fill" style="width:${row.pct.toFixed(1)}%;background:${row.cat.color};"></div></div>
                   </div>
                 </div>
               </td>
-              <td class="tabular-nums" style="text-align:center;color:#64748B;">${row.count}</td>
-              <td class="tabular-nums" style="text-align:right;color:#475569;font-weight:600;">${row.pct.toFixed(1)}%</td>
-              <td class="tabular-nums" style="text-align:right;font-weight:700;color:#0F172A;">${formatVND(row.amount)}</td>
+              <td class="tabular-nums" style="text-align:center;color:var(--muted);">${row.count}</td>
+              <td class="tabular-nums" style="text-align:right;color:var(--text-2);font-weight:600;">${row.pct.toFixed(1)}%</td>
+              <td class="tabular-nums" style="text-align:right;font-weight:700;color:var(--text);">${formatVND(row.amount)}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -731,14 +733,14 @@ function renderReportsView() {
     const amt = pocketExpMap[p.id] || 0;
     const pct = totalExp > 0 ? (amt / totalExp) * 100 : 0;
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #F1F5F9;">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--divider);">
         <div style="display:flex;align-items:center;gap:8px;">
           <span>${p.icon}</span>
-          <span style="font-size:12px;font-weight:600;color:#334155;">${escapeHtml(p.name)}</span>
+          <span style="font-size:12px;font-weight:600;color:var(--text-2);">${escapeHtml(p.name)}</span>
         </div>
         <div class="tabular-nums">
-          <span style="font-size:12px;font-weight:700;color:#0F172A;">${formatVND(amt)}</span>
-          <span style="font-size:10px;color:#94A3B8;margin-left:4px;">(${pct.toFixed(0)}%)</span>
+          <span style="font-size:12px;font-weight:700;color:var(--text);">${formatVND(amt)}</span>
+          <span style="font-size:10px;color:var(--light);margin-left:4px;">(${pct.toFixed(0)}%)</span>
         </div>
       </div>
     `;
@@ -779,9 +781,9 @@ function renderReportsView() {
     </div>
 
     <div class="ios-card" style="overflow:hidden;margin-bottom:12px;">
-      <div style="padding:12px 14px;border-bottom:1px solid #F1F5F9;display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;font-size:13px;font-weight:700;color:#1E293B;">Bảng report chi tiêu theo danh mục</h3>
-        <span style="font-size:10px;color:#94A3B8;">Chạm dòng xem chi tiết</span>
+      <div style="padding:12px 14px;border-bottom:1px solid var(--divider);display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;font-size:13px;font-weight:700;color:var(--text);">Bảng report chi tiêu theo danh mục</h3>
+        <span style="font-size:10px;color:var(--light);">Chạm dòng xem chi tiết</span>
       </div>
       ${categoryTableHTML}
     </div>
@@ -801,7 +803,7 @@ function renderRecurringView() {
 
   const listHTML = state.recurring.length === 0 ? `
     <div class="ios-card" style="padding:28px;text-align:center;">
-      <p style="font-size:13px;color:#64748B;margin:0 0 12px;">Chưa có khoản chi định kỳ hàng tháng nào.</p>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Chưa có khoản chi định kỳ hàng tháng nào.</p>
       <button type="button" class="btn-primary-sm" onclick="openRecurringModal()">+ Tạo khoản định kỳ</button>
     </div>
   ` : state.recurring.map(r => {
@@ -814,12 +816,12 @@ function renderRecurringView() {
           <div style="display:flex;align-items:center;gap:10px;min-width:0;">
             <span class="emoji-badge-lg" style="background:${cat.bg}">${cat.icon}</span>
             <div style="min-width:0;">
-              <p class="truncate" style="margin:0;font-size:14px;font-weight:700;color:#0F172A;">${escapeHtml(r.title)}</p>
-              <p style="margin:2px 0 0;font-size:11px;color:#64748B;">Ngày ${r.dayOfMonth} hàng tháng • ${pocket ? `${pocket.icon} ${escapeHtml(pocket.name)}` : 'Chưa gán túi'}</p>
+              <p class="truncate" style="margin:0;font-size:14px;font-weight:700;color:var(--text);">${escapeHtml(r.title)}</p>
+              <p style="margin:2px 0 0;font-size:11px;color:var(--muted);">Ngày ${r.dayOfMonth} hàng tháng • ${pocket ? `${pocket.icon} ${escapeHtml(pocket.name)}` : 'Chưa gán túi'}</p>
             </div>
           </div>
           <div style="text-align:right;flex-shrink:0;">
-            <p class="tabular-nums" style="margin:0;font-size:14px;font-weight:700;color:#0F172A;">${formatVND(r.amount)}</p>
+            <p class="tabular-nums" style="margin:0;font-size:14px;font-weight:700;color:var(--text);">${formatVND(r.amount)}</p>
             <span class="status-tag ${appliedThisMonth ? 'status-done' : 'status-wait'}">${appliedThisMonth ? 'Đã ghi tháng này' : 'Chờ ghi tháng này'}</span>
           </div>
         </div>
@@ -837,8 +839,8 @@ function renderRecurringView() {
   return `
     <div class="ios-card card-pad" style="display:flex;justify-content:space-between;align-items:center;">
       <div>
-        <p style="margin:0;font-size:11px;color:#94A3B8;font-weight:600;">Tổng định kỳ mỗi tháng (đang bật)</p>
-        <p class="tabular-nums" style="margin:4px 0 0;font-size:20px;font-weight:800;color:#0F172A;">${formatVND(activeTotal)}</p>
+        <p style="margin:0;font-size:11px;color:var(--light);font-weight:600;">Tổng định kỳ mỗi tháng (đang bật)</p>
+        <p class="tabular-nums" style="margin:4px 0 0;font-size:20px;font-weight:800;color:var(--text);">${formatVND(activeTotal)}</p>
       </div>
       <button type="button" class="btn-primary-sm" onclick="openRecurringModal()">+ Thêm mới</button>
     </div>
@@ -858,8 +860,8 @@ function renderPocketsView() {
           <div style="display:flex;align-items:center;gap:11px;">
             <span class="emoji-badge-lg" style="background:${p.soft}">${p.icon}</span>
             <div>
-              <h3 style="margin:0;font-size:14px;font-weight:700;color:#0F172A;">${escapeHtml(p.name)}</h3>
-              <p style="margin:2px 0 0;font-size:11px;color:#94A3B8;">Chiếm ${pct.toFixed(1)}% tổng quỹ</p>
+              <h3 style="margin:0;font-size:14px;font-weight:700;color:var(--text);">${escapeHtml(p.name)}</h3>
+              <p style="margin:2px 0 0;font-size:11px;color:var(--light);">Chiếm ${pct.toFixed(1)}% tổng quỹ</p>
             </div>
           </div>
           <p class="tabular-nums ${bal < 0 ? 'text-rose' : ''}" style="margin:0;font-size:15px;font-weight:800;">${formatVND(bal)}</p>
@@ -877,8 +879,8 @@ function renderPocketsView() {
   return `
     <div class="ios-card card-pad" style="display:flex;justify-content:space-between;align-items:center;">
       <div>
-        <p style="margin:0;font-size:11px;color:#94A3B8;font-weight:600;">Tổng tiền đang phân bổ (${state.pockets.length} túi)</p>
-        <p class="tabular-nums" style="margin:4px 0 0;font-size:20px;font-weight:800;color:#0F172A;">${formatVND(totalBal)}</p>
+        <p style="margin:0;font-size:11px;color:var(--light);font-weight:600;">Tổng tiền đang phân bổ (${state.pockets.length} túi)</p>
+        <p class="tabular-nums" style="margin:4px 0 0;font-size:20px;font-weight:800;color:var(--text);">${formatVND(totalBal)}</p>
       </div>
       <button type="button" class="btn-primary-sm" onclick="openPocketModal()">+ Tạo túi</button>
     </div>
@@ -949,7 +951,7 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null) {
           ${CATEGORIES.map((c, idx) => `
             <button type="button" data-cat="${c.id}" class="cat-pick ${idx === 0 ? 'active' : ''}" onclick="selectTxCategory('${c.id}')">
               <div style="font-size:18px;">${c.icon}</div>
-              <div class="truncate" style="font-size:10px;font-weight:600;color:#334155;margin-top:2px;">${c.name.split(' ')[0]}</div>
+              <div class="truncate" style="font-size:10px;font-weight:600;color:var(--text-2);margin-top:2px;">${c.name.split(' ')[0]}</div>
             </button>
           `).join('')}
         </div>
@@ -1031,16 +1033,16 @@ function openTransactionDetail(txId) {
       <h3 class="modal-title">Chi tiết giao dịch</h3>
       <button type="button" class="close-btn" onclick="closeModal()">×</button>
     </div>
-    <div style="background:#F8FAFC;border-radius:16px;padding:16px;text-align:center;margin-bottom:14px;">
-      <p style="margin:0 0 4px;font-size:12px;color:#64748B;">${tx.type === 'expense' ? cat.name : (tx.type === 'income' ? 'Thu Nhập' : 'Chuyển túi')}</p>
+    <div style="background:var(--surface-soft);border:1px solid var(--divider);border-radius:20px;padding:18px;text-align:center;margin-bottom:14px;">
+      <p style="margin:0 0 4px;font-size:12px;color:var(--muted);">${tx.type === 'expense' ? cat.name : (tx.type === 'income' ? 'Thu Nhập' : 'Chuyển túi')}</p>
       <p class="tabular-nums ${tx.type === 'income' ? 'text-emerald' : ''}" style="margin:0;font-size:24px;font-weight:800;">
         ${tx.type === 'expense' ? '-' : (tx.type === 'income' ? '+' : '')}${formatVND(tx.amount)}
       </p>
     </div>
     <div style="font-size:13px;">
-      <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #F1F5F9;"><span style="color:#64748B;">Ngày</span><strong>${formatDateVN(tx.date)}</strong></div>
-      <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #F1F5F9;"><span style="color:#64748B;">Túi tiền</span><strong>${escapeHtml(getPocketName(tx.pocketId))}${tx.toPocketId ? ` → ${escapeHtml(getPocketName(tx.toPocketId))}` : ''}</strong></div>
-      <div style="display:flex;justify-content:space-between;padding:9px 0;"><span style="color:#64748B;">Ghi chú</span><strong>${escapeHtml(tx.note || '—')}</strong></div>
+      <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--divider);"><span style="color:var(--muted);">Ngày</span><strong>${formatDateVN(tx.date)}</strong></div>
+      <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--divider);"><span style="color:var(--muted);">Túi tiền</span><strong>${escapeHtml(getPocketName(tx.pocketId))}${tx.toPocketId ? ` → ${escapeHtml(getPocketName(tx.toPocketId))}` : ''}</strong></div>
+      <div style="display:flex;justify-content:space-between;padding:9px 0;"><span style="color:var(--muted);">Ghi chú</span><strong>${escapeHtml(tx.note || '—')}</strong></div>
     </div>
     <button type="button" class="btn-danger" onclick="deleteTransaction('${tx.id}')">Xóa giao dịch này</button>
   `);
@@ -1068,17 +1070,17 @@ function openCategoryDrill(catId) {
         <span style="font-size:20px;">${cat.icon}</span>
         <div>
           <h3 class="modal-title">${cat.name}</h3>
-          <p style="margin:2px 0 0;font-size:11px;color:#64748B;">${label} • Tổng ${formatVND(total)}</p>
+          <p style="margin:2px 0 0;font-size:11px;color:var(--muted);">${label} • Tổng ${formatVND(total)}</p>
         </div>
       </div>
       <button type="button" class="close-btn" onclick="closeModal()">×</button>
     </div>
     <div>
       ${txs.map(t => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #F1F5F9;">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--divider);">
           <div>
-            <p style="margin:0;font-size:12px;font-weight:600;color:#1E293B;">${escapeHtml(t.note || cat.name)}</p>
-            <p style="margin:2px 0 0;font-size:11px;color:#94A3B8;">${formatDateVN(t.date)} • ${escapeHtml(getPocketName(t.pocketId))}</p>
+            <p style="margin:0;font-size:12px;font-weight:600;color:var(--text);">${escapeHtml(t.note || cat.name)}</p>
+            <p style="margin:2px 0 0;font-size:11px;color:var(--light);">${formatDateVN(t.date)} • ${escapeHtml(getPocketName(t.pocketId))}</p>
           </div>
           <p class="tabular-nums" style="margin:0;font-size:12px;font-weight:700;">${formatVND(t.amount)}</p>
         </div>
@@ -1240,13 +1242,13 @@ function openSettingsModal() {
       <h3 class="modal-title">Dữ liệu & Sao lưu</h3>
       <button type="button" class="close-btn" onclick="closeModal()">×</button>
     </div>
-    <div style="background:#EFF6FF;color:#1E3A8A;border-radius:14px;padding:12px;font-size:12px;line-height:1.5;margin-bottom:12px;">
+    <div style="background:var(--info-bg);color:var(--info-fg);border:1px solid var(--glass-border-soft);border-radius:16px;padding:13px;font-size:12px;line-height:1.55;margin-bottom:12px;">
       <strong>Cài lên iPhone:</strong> Mở link bằng <strong>Safari</strong> → chạm <strong>Chia sẻ</strong> → <strong>Thêm vào Màn hình chính</strong>. App hoạt động cả khi offline và lưu dữ liệu bền vững bằng IndexedDB.
     </div>
     <button type="button" class="settings-btn pill-green" onclick="exportBackupJSON()"><span>Sao lưu toàn bộ dữ liệu (JSON)</span><span>↓</span></button>
     <button type="button" class="settings-btn pill-blue" onclick="triggerImportJSON()"><span>Khôi phục từ file sao lưu (JSON)</span><span>↑</span></button>
     <button type="button" class="settings-btn pill-slate" onclick="exportCSV()"><span>Xuất bảng chi tiêu ra CSV (Excel)</span><span>↓</span></button>
-    <button type="button" class="settings-btn" style="background:#FFFBEB;color:#92400E;" onclick="resetDemoData()"><span>Khôi phục dữ liệu mẫu ban đầu</span><span>↺</span></button>
+    <button type="button" class="settings-btn" style="background:var(--pill-amber-bg);color:var(--pill-amber-fg);" onclick="resetDemoData()"><span>Khôi phục dữ liệu mẫu ban đầu</span><span>↺</span></button>
     <button type="button" class="settings-btn pill-rose" onclick="clearAllData()"><span>Xóa toàn bộ giao dịch (bắt đầu trắng)</span><span>✕</span></button>
   `);
 }

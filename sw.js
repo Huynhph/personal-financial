@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vi-tui-tien-v3';
+const CACHE_NAME = 'vi-tui-tien-v4';
 const CORE_ASSETS = [
   '/',
   '/index.html',
