@@ -5,7 +5,7 @@ const IDB_NAME = 'vi_tui_tien_idb';
 const IDB_STORE = 'app_state';
 const IDB_RECORD_KEY = 'main';
 
-const CATEGORIES = [
+const DEFAULT_CATEGORIES = [
   { id: 'food', name: 'Ăn uống', icon: '🍔', color: '#F97316', bg: '#FFF7ED' },
   { id: 'housing', name: 'Nhà cửa & Hóa đơn', icon: '🏠', color: '#3B82F6', bg: '#EFF6FF' },
   { id: 'kids', name: 'Con cái & Học tập', icon: '🍼', color: '#EC4899', bg: '#FDF2F8' },
@@ -14,6 +14,25 @@ const CATEGORIES = [
   { id: 'health', name: 'Sức khỏe & Y tế', icon: '💊', color: '#EF4444', bg: '#FEF2F2' },
   { id: 'entertainment', name: 'Giải trí & Cafe', icon: '☕', color: '#EAB308', bg: '#FEFCE8' },
   { id: 'saving_transfer', name: 'Tích lũy / Khác', icon: '✨', color: '#64748B', bg: '#F8FAFC' }
+];
+
+const CATEGORY_ICONS = [
+  '🍔', '🏠', '🍼', '🛵', '🛍️', '💊', '☕', '✨',
+  '⚡', '📱', '🎬', '✈️', '📚', '🐾', '🎁', '🏋️',
+  '💄', '🔧', '💰', '🧾'
+];
+
+const CATEGORY_COLORS = [
+  { hex: '#F97316', bg: '#FFF7ED' },
+  { hex: '#3B82F6', bg: '#EFF6FF' },
+  { hex: '#EC4899', bg: '#FDF2F8' },
+  { hex: '#8B5CF6', bg: '#F5F3FF' },
+  { hex: '#14B8A6', bg: '#F0FDFA' },
+  { hex: '#EF4444', bg: '#FEF2F2' },
+  { hex: '#EAB308', bg: '#FEFCE8' },
+  { hex: '#10B981', bg: '#ECFDF5' },
+  { hex: '#6366F1', bg: '#EEF2FF' },
+  { hex: '#64748B', bg: '#F8FAFC' }
 ];
 
 const POCKET_COLORS = [
@@ -33,9 +52,30 @@ const state = {
   reportOffset: 0,
   selectedPocketFilter: 'all',
   pockets: [],
+  categories: [],
   transactions: [],
   recurring: []
 };
+
+let pendingTxDraft = null;
+
+function cloneDefaultCategories() {
+  return DEFAULT_CATEGORIES.map(c => ({ ...c }));
+}
+
+function getCategoryById(id) {
+  const found = state.categories.find(c => c.id === id);
+  if (found) return found;
+  return state.categories[state.categories.length - 1] || {
+    id: 'other', name: 'Khác', icon: '✨', color: '#64748B', bg: '#F8FAFC'
+  };
+}
+
+function countCategoryUsage(catId) {
+  const txCount = state.transactions.filter(t => t.type === 'expense' && t.categoryId === catId).length;
+  const recCount = state.recurring.filter(r => r.categoryId === catId).length;
+  return { txCount, recCount, total: txCount + recCount };
+}
 
 // ============================================================================
 // 1. PERSISTENCE (IndexedDB + localStorage sync)
@@ -83,9 +123,10 @@ async function idbWrite(payload) {
 
 function getPersistPayload() {
   return {
-    version: 3,
+    version: 4,
     updatedAt: new Date().toISOString(),
     pockets: state.pockets,
+    categories: state.categories,
     transactions: state.transactions,
     recurring: state.recurring
   };
@@ -101,8 +142,11 @@ async function loadStateAsync() {
   const idbData = await idbRead();
   if (idbData && Array.isArray(idbData.pockets) && idbData.pockets.length > 0) {
     state.pockets = idbData.pockets;
+    const hasCats = Array.isArray(idbData.categories) && idbData.categories.length > 0;
+    state.categories = hasCats ? idbData.categories : cloneDefaultCategories();
     state.transactions = Array.isArray(idbData.transactions) ? idbData.transactions : [];
     state.recurring = Array.isArray(idbData.recurring) ? idbData.recurring : [];
+    if (!hasCats) saveState();
     return true;
   }
   try {
@@ -111,9 +155,11 @@ async function loadStateAsync() {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed.pockets) && parsed.pockets.length > 0) {
         state.pockets = parsed.pockets;
+        const hasCats = Array.isArray(parsed.categories) && parsed.categories.length > 0;
+        state.categories = hasCats ? parsed.categories : cloneDefaultCategories();
         state.transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
         state.recurring = Array.isArray(parsed.recurring) ? parsed.recurring : [];
-        idbWrite(getPersistPayload());
+        saveState();
         return true;
       }
     }
@@ -181,6 +227,8 @@ function seedSampleData() {
     return d > now ? toLocalISO(now) : toLocalISO(d);
   };
   const curYM = `${y}-${String(m + 1).padStart(2, '0')}`;
+
+  state.categories = cloneDefaultCategories();
 
   state.pockets = [
     { id: 'pk_house', name: 'Tiền nhà', icon: '🏠', color: '#007AFF', soft: '#EFF6FF', initialBalance: 38000000 },
@@ -396,7 +444,7 @@ function renderDonutChartSVG(catRows, totalExp) {
     <div class="legend-item">
       <div class="legend-left">
         <span class="legend-dot" style="background:${row.cat.color}"></span>
-        <span class="truncate" style="color:var(--text-2);font-weight:600;">${row.cat.name}</span>
+        <span class="truncate" style="color:var(--text-2);font-weight:600;">${escapeHtml(row.cat.name)}</span>
       </div>
       <span class="tabular-nums" style="color:var(--text);font-weight:700;flex-shrink:0;">${row.pct.toFixed(0)}%</span>
     </div>
@@ -571,7 +619,7 @@ function renderGroupedTransactions(txs) {
   return Object.entries(groups).map(([date, list]) => {
     const daySum = list.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
     const rows = list.map(tx => {
-      const cat = CATEGORIES.find(c => c.id === tx.categoryId) || CATEGORIES[CATEGORIES.length - 1];
+      const cat = getCategoryById(tx.categoryId);
       const pocket = state.pockets.find(p => p.id === tx.pocketId);
       let title = tx.note || cat.name;
       let sub = pocket ? `${pocket.icon} ${pocket.name}` : '';
@@ -599,7 +647,7 @@ function renderGroupedTransactions(txs) {
             ${iconHtml}
             <div style="min-width:0;">
               <p class="tx-title truncate">${escapeHtml(title)}</p>
-              <p class="tx-sub truncate">${escapeHtml(sub)}${tx.type === 'expense' ? ` • ${cat.name}` : ''}</p>
+              <p class="tx-sub truncate">${escapeHtml(sub)}${tx.type === 'expense' ? ` • ${escapeHtml(cat.name)}` : ''}</p>
             </div>
           </div>
           <p class="tx-amt tabular-nums ${amountClass}">${amountText}</p>
@@ -679,16 +727,16 @@ function renderReportsView() {
   // Category breakdown
   const catMap = {};
   for (const tx of expenses) {
-    if (!catMap[tx.categoryId]) catMap[tx.categoryId] = { amount: 0, count: 0 };
-    catMap[tx.categoryId].amount += tx.amount;
-    catMap[tx.categoryId].count += 1;
+    const resolvedCat = getCategoryById(tx.categoryId);
+    if (!catMap[resolvedCat.id]) catMap[resolvedCat.id] = { cat: resolvedCat, amount: 0, count: 0 };
+    catMap[resolvedCat.id].amount += tx.amount;
+    catMap[resolvedCat.id].count += 1;
   }
 
-  const catRows = Object.entries(catMap)
-    .map(([catId, data]) => {
-      const cat = CATEGORIES.find(c => c.id === catId) || CATEGORIES[CATEGORIES.length - 1];
+  const catRows = Object.values(catMap)
+    .map(data => {
       const pct = totalExp > 0 ? (data.amount / totalExp) * 100 : 0;
-      return { cat, ...data, pct };
+      return { ...data, pct };
     })
     .sort((a, b) => b.amount - a.amount);
 
@@ -711,7 +759,7 @@ function renderReportsView() {
                 <div style="display:flex;align-items:center;gap:8px;">
                   <span class="emoji-badge" style="width:28px;height:28px;font-size:14px;background:${row.cat.bg}">${row.cat.icon}</span>
                   <div style="min-width:0;">
-                    <div class="truncate" style="font-weight:600;color:var(--text);">${row.cat.name}</div>
+                    <div class="truncate" style="font-weight:600;color:var(--text);">${escapeHtml(row.cat.name)}</div>
                     <div class="bar-track"><div class="bar-fill" style="width:${row.pct.toFixed(1)}%;background:${row.cat.color};"></div></div>
                   </div>
                 </div>
@@ -781,9 +829,12 @@ function renderReportsView() {
     </div>
 
     <div class="ios-card" style="overflow:hidden;margin-bottom:12px;">
-      <div style="padding:12px 14px;border-bottom:1px solid var(--divider);display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;font-size:13px;font-weight:700;color:var(--text);">Bảng report chi tiêu theo danh mục</h3>
-        <span style="font-size:10px;color:var(--light);">Chạm dòng xem chi tiết</span>
+      <div style="padding:12px 14px;border-bottom:1px solid var(--divider);display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div>
+          <h3 style="margin:0;font-size:13px;font-weight:700;color:var(--text);">Bảng report chi tiêu theo danh mục</h3>
+          <span style="font-size:10px;color:var(--light);">Chạm dòng xem chi tiết</span>
+        </div>
+        <button type="button" class="link-btn" onclick="openCategoryManagerModal()">Quản lý</button>
       </div>
       ${categoryTableHTML}
     </div>
@@ -807,7 +858,7 @@ function renderRecurringView() {
       <button type="button" class="btn-primary-sm" onclick="openRecurringModal()">+ Tạo khoản định kỳ</button>
     </div>
   ` : state.recurring.map(r => {
-    const cat = CATEGORIES.find(c => c.id === r.categoryId) || CATEGORIES[0];
+    const cat = getCategoryById(r.categoryId);
     const pocket = state.pockets.find(p => p.id === r.pocketId);
     const appliedThisMonth = r.lastAppliedYM === curYM;
     return `
@@ -905,10 +956,38 @@ function toggleRecurringActive(id) {
   render();
 }
 
-function openQuickAddModal(defaultType = 'expense', defaultPocketId = null) {
-  const pocketId = defaultPocketId || (state.pockets[0] ? state.pockets[0].id : '');
+function captureTxDraft() {
+  const typeEl = document.getElementById('tx-type');
+  if (!typeEl) return null;
+  return {
+    type: typeEl.value || 'expense',
+    amount: document.getElementById('tx-amount')?.value || '',
+    pocketId: document.getElementById('tx-pocket')?.value || '',
+    toPocketId: document.getElementById('tx-to-pocket')?.value || '',
+    categoryId: document.getElementById('tx-category')?.value || '',
+    date: document.getElementById('tx-date')?.value || todayISO(),
+    note: document.getElementById('tx-note')?.value || ''
+  };
+}
+
+function openAddCategoryFromTx() {
+  pendingTxDraft = captureTxDraft();
+  openCategoryModal(null, 'tx');
+}
+
+function openCategoryManagerFromTx() {
+  pendingTxDraft = captureTxDraft();
+  openCategoryManagerModal('tx');
+}
+
+function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draft = null) {
+  const activeType = draft ? draft.type : defaultType;
+  const pocketId = (draft && draft.pocketId) || defaultPocketId || (state.pockets[0] ? state.pockets[0].id : '');
   const otherPocket = state.pockets.find(p => p.id !== pocketId);
-  const otherPocketId = otherPocket ? otherPocket.id : pocketId;
+  const otherPocketId = (draft && draft.toPocketId) || (otherPocket ? otherPocket.id : pocketId);
+  const defaultCatId = (draft && draft.categoryId && state.categories.some(c => c.id === draft.categoryId))
+    ? draft.categoryId
+    : (state.categories[0] ? state.categories[0].id : '');
 
   openModal(`
     <div class="modal-head">
@@ -921,11 +1000,11 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null) {
         <button type="button" data-tx-type="income" class="tx-type-btn">Thu Nhập</button>
         <button type="button" data-tx-type="transfer" class="tx-type-btn">Chuyển túi</button>
       </div>
-      <input type="hidden" id="tx-type" value="${defaultType}" />
+      <input type="hidden" id="tx-type" value="${activeType}" />
 
       <div class="form-group">
         <label class="form-label">Số tiền (VNĐ)</label>
-        <input type="number" id="tx-amount" class="form-input form-amount tabular-nums" required min="1000" step="1000" placeholder="Ví dụ: 150000" />
+        <input type="number" id="tx-amount" class="form-input form-amount tabular-nums" required min="1000" step="1000" placeholder="Ví dụ: 150000" value="${draft && draft.amount ? escapeHtml(draft.amount) : ''}" />
         <div class="quick-chips">
           ${[50000, 100000, 200000, 500000].map(v => `<button type="button" class="quick-chip" onclick="addQuickAmount(${v})">+${formatShortVND(v)}</button>`).join('')}
         </div>
@@ -946,26 +1025,33 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null) {
       </div>
 
       <div class="form-group" id="wrap-category">
-        <label class="form-label">Danh mục chi tiêu</label>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+          <label class="form-label" style="margin:0;">Danh mục chi tiêu</label>
+          <button type="button" class="link-btn" style="font-size:11px;" onclick="openCategoryManagerFromTx()">Quản lý danh mục</button>
+        </div>
         <div class="cat-grid">
-          ${CATEGORIES.map((c, idx) => `
-            <button type="button" data-cat="${c.id}" class="cat-pick ${idx === 0 ? 'active' : ''}" onclick="selectTxCategory('${c.id}')">
+          ${state.categories.map(c => `
+            <button type="button" data-cat="${c.id}" class="cat-pick ${c.id === defaultCatId ? 'active' : ''}" onclick="selectTxCategory('${c.id}')">
               <div style="font-size:18px;">${c.icon}</div>
-              <div class="truncate" style="font-size:10px;font-weight:600;color:var(--text-2);margin-top:2px;">${c.name.split(' ')[0]}</div>
+              <div class="truncate" style="font-size:10px;font-weight:600;color:var(--text-2);margin-top:2px;">${escapeHtml(c.name)}</div>
             </button>
           `).join('')}
+          <button type="button" class="cat-pick cat-pick-add" onclick="openAddCategoryFromTx()">
+            <div style="font-size:18px;font-weight:700;">+</div>
+            <div class="truncate" style="font-size:10px;font-weight:700;margin-top:2px;">Thêm</div>
+          </button>
         </div>
-        <input type="hidden" id="tx-category" value="${CATEGORIES[0].id}" />
+        <input type="hidden" id="tx-category" value="${defaultCatId}" />
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;" class="form-group">
         <div>
           <label class="form-label">Ngày</label>
-          <input type="date" id="tx-date" class="form-input" value="${todayISO()}" required style="font-size:12px;" />
+          <input type="date" id="tx-date" class="form-input" value="${draft && draft.date ? draft.date : todayISO()}" required style="font-size:12px;" />
         </div>
         <div>
           <label class="form-label">Ghi chú</label>
-          <input type="text" id="tx-note" class="form-input" placeholder="VD: Ăn trưa, Grab..." style="font-size:12px;" />
+          <input type="text" id="tx-note" class="form-input" placeholder="VD: Ăn trưa, Grab..." style="font-size:12px;" value="${draft && draft.note ? escapeHtml(draft.note) : ''}" />
         </div>
       </div>
 
@@ -982,7 +1068,7 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null) {
   };
 
   document.querySelectorAll('.tx-type-btn').forEach(b => b.addEventListener('click', () => setTypeUI(b.dataset.txType)));
-  setTypeUI(defaultType);
+  setTypeUI(activeType);
 
   document.getElementById('tx-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -997,16 +1083,18 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null) {
     if (!amount || amount <= 0) return showToast('Vui lòng nhập số tiền hợp lệ');
     if (type === 'transfer' && pkId === toPkId) return showToast('Hãy chọn 2 túi khác nhau');
 
+    const fallbackCat = state.categories[state.categories.length - 1]?.id || 'other';
     state.transactions.unshift({
       id: uid('tx'),
       type,
       amount,
       pocketId: pkId,
       toPocketId: type === 'transfer' ? toPkId : null,
-      categoryId: type === 'expense' ? categoryId : 'saving_transfer',
+      categoryId: type === 'expense' ? categoryId : fallbackCat,
       date,
       note
     });
+    pendingTxDraft = null;
     saveState();
     closeModal();
     showToast('Đã lưu giao dịch');
@@ -1027,14 +1115,14 @@ function selectTxCategory(catId) {
 function openTransactionDetail(txId) {
   const tx = state.transactions.find(t => t.id === txId);
   if (!tx) return;
-  const cat = CATEGORIES.find(c => c.id === tx.categoryId) || CATEGORIES[CATEGORIES.length - 1];
+  const cat = getCategoryById(tx.categoryId);
   openModal(`
     <div class="modal-head">
       <h3 class="modal-title">Chi tiết giao dịch</h3>
       <button type="button" class="close-btn" onclick="closeModal()">×</button>
     </div>
     <div style="background:var(--surface-soft);border:1px solid var(--divider);border-radius:20px;padding:18px;text-align:center;margin-bottom:14px;">
-      <p style="margin:0 0 4px;font-size:12px;color:var(--muted);">${tx.type === 'expense' ? cat.name : (tx.type === 'income' ? 'Thu Nhập' : 'Chuyển túi')}</p>
+      <p style="margin:0 0 4px;font-size:12px;color:var(--muted);">${tx.type === 'expense' ? escapeHtml(cat.name) : (tx.type === 'income' ? 'Thu Nhập' : 'Chuyển túi')}</p>
       <p class="tabular-nums ${tx.type === 'income' ? 'text-emerald' : ''}" style="margin:0;font-size:24px;font-weight:800;">
         ${tx.type === 'expense' ? '-' : (tx.type === 'income' ? '+' : '')}${formatVND(tx.amount)}
       </p>
@@ -1057,10 +1145,10 @@ function deleteTransaction(txId) {
 }
 
 function openCategoryDrill(catId) {
-  const cat = CATEGORIES.find(c => c.id === catId) || CATEGORIES[0];
+  const cat = getCategoryById(catId);
   const { start, end, label } = getPeriodBounds(state.reportPeriod, state.reportOffset);
   const txs = filterTransactionsByRange(start, end, 'expense')
-    .filter(t => t.categoryId === catId)
+    .filter(t => getCategoryById(t.categoryId).id === cat.id)
     .sort((a, b) => b.date.localeCompare(a.date));
   const total = txs.reduce((s, t) => s + t.amount, 0);
 
@@ -1069,7 +1157,7 @@ function openCategoryDrill(catId) {
       <div style="display:flex;align-items:center;gap:8px;">
         <span style="font-size:20px;">${cat.icon}</span>
         <div>
-          <h3 class="modal-title">${cat.name}</h3>
+          <h3 class="modal-title">${escapeHtml(cat.name)}</h3>
           <p style="margin:2px 0 0;font-size:11px;color:var(--muted);">${label} • Tổng ${formatVND(total)}</p>
         </div>
       </div>
@@ -1087,6 +1175,235 @@ function openCategoryDrill(catId) {
       `).join('')}
     </div>
   `);
+}
+
+// ============================================================================
+// 8. CATEGORY MANAGEMENT (ADD / EDIT / DELETE)
+// ============================================================================
+function openCategoryManagerModal(returnTarget = null) {
+  const rowsHTML = state.categories.map(c => {
+    const usage = countCategoryUsage(c.id);
+    const subParts = [];
+    if (usage.txCount > 0) subParts.push(`${usage.txCount} giao dịch`);
+    if (usage.recCount > 0) subParts.push(`${usage.recCount} định kỳ`);
+    const subText = subParts.length > 0 ? subParts.join(' • ') : 'Chưa có giao dịch';
+
+    return `
+      <div class="cat-mgr-row">
+        <div class="cat-mgr-left">
+          <span class="emoji-badge" style="background:${c.bg}">${c.icon}</span>
+          <div style="min-width:0;">
+            <p class="truncate" style="margin:0;font-size:13.5px;font-weight:700;color:var(--text);">${escapeHtml(c.name)}</p>
+            <p style="margin:2px 0 0;font-size:11px;color:var(--muted);">${subText}</p>
+          </div>
+        </div>
+        <div class="cat-mgr-actions">
+          <button type="button" class="cat-mgr-btn pill-slate" onclick="openCategoryModal('${c.id}', '${returnTarget === 'tx' ? 'manager-tx' : 'manager'}')">Sửa</button>
+          ${state.categories.length > 1 ? `<button type="button" class="cat-mgr-btn pill-rose" onclick="openDeleteCategoryModal('${c.id}', '${returnTarget === 'tx' ? 'manager-tx' : 'manager'}')">Xóa</button>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const closeAction = returnTarget === 'tx'
+    ? 'returnToPendingTx()'
+    : 'closeModal()';
+
+  openModal(`
+    <div class="modal-head">
+      <div>
+        <h3 class="modal-title">Quản lý danh mục</h3>
+        <p style="margin:2px 0 0;font-size:11px;color:var(--muted);">${state.categories.length} danh mục chi tiêu</p>
+      </div>
+      <button type="button" class="close-btn" onclick="${closeAction}">×</button>
+    </div>
+    <button type="button" class="btn-soft-blue" onclick="openCategoryModal(null, '${returnTarget === 'tx' ? 'manager-tx' : 'manager'}')">+ Thêm danh mục mới</button>
+    <div class="cat-mgr-list">${rowsHTML}</div>
+    ${returnTarget === 'tx' ? '<button type="button" class="btn-primary" onclick="returnToPendingTx()">Quay lại ghi giao dịch</button>' : ''}
+  `);
+}
+
+function returnToPendingTx(selectedCatId = null) {
+  const draft = pendingTxDraft ? { ...pendingTxDraft } : { type: 'expense' };
+  if (selectedCatId) draft.categoryId = selectedCatId;
+  pendingTxDraft = null;
+  openQuickAddModal(draft.type || 'expense', draft.pocketId || null, draft);
+}
+
+function openCategoryModal(catId = null, returnContext = 'manager') {
+  const existing = catId ? state.categories.find(c => c.id === catId) : null;
+  const selIcon = existing ? existing.icon : CATEGORY_ICONS[0];
+  const selColor = existing ? existing.color : CATEGORY_COLORS[0].hex;
+  const selBg = existing ? existing.bg : CATEGORY_COLORS[0].bg;
+
+  const backAction = returnContext === 'tx'
+    ? 'returnToPendingTx()'
+    : (returnContext === 'manager-tx' ? "openCategoryManagerModal('tx')" : 'openCategoryManagerModal()');
+
+  openModal(`
+    <div class="modal-head">
+      <h3 class="modal-title">${existing ? 'Chỉnh sửa danh mục' : 'Thêm danh mục mới'}</h3>
+      <button type="button" class="close-btn" onclick="${backAction}">×</button>
+    </div>
+    <form id="cat-form">
+      <div class="form-group">
+        <label class="form-label">Tên danh mục</label>
+        <input type="text" id="cat-name" class="form-input" required maxlength="40" value="${existing ? escapeHtml(existing.name) : ''}" placeholder="VD: Cà phê, Thú cưng, Tiền điện..." />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Biểu tượng</label>
+        <div class="icon-grid">
+          ${CATEGORY_ICONS.map(ic => `<button type="button" data-cat-icon="${ic}" class="pk-icon-btn ${ic === selIcon ? 'active' : ''}" onclick="pickCategoryIcon('${ic}')">${ic}</button>`).join('')}
+        </div>
+        <div class="emoji-custom-row">
+          <span id="cat-icon-preview" class="emoji-preview" style="background:${selBg}">${selIcon}</span>
+          <input type="text" id="cat-icon-custom" class="form-input" maxlength="8" value="${escapeHtml(selIcon)}" placeholder="Hoặc nhập emoji bất kỳ từ bàn phím" oninput="syncCustomCategoryIcon(this.value)" />
+        </div>
+        <input type="hidden" id="cat-icon" value="${escapeHtml(selIcon)}" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Màu sắc hiển thị</label>
+        <div class="color-row">
+          ${CATEGORY_COLORS.map(c => `<button type="button" data-cat-color="${c.hex}" class="pk-color-btn ${c.hex === selColor ? 'active' : ''}" style="background:${c.hex}" onclick="pickCategoryColor('${c.hex}', '${c.bg}')"></button>`).join('')}
+        </div>
+        <input type="hidden" id="cat-color" value="${selColor}" />
+        <input type="hidden" id="cat-bg" value="${selBg}" />
+      </div>
+
+      <button type="submit" class="btn-primary">${existing ? 'Lưu thay đổi' : 'Thêm danh mục'}</button>
+      ${existing && state.categories.length > 1 ? `<button type="button" class="btn-danger" onclick="openDeleteCategoryModal('${existing.id}', '${returnContext}')">Xóa danh mục này</button>` : ''}
+    </form>
+  `);
+
+  document.getElementById('cat-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = document.getElementById('cat-name').value.trim();
+    const customIcon = document.getElementById('cat-icon-custom').value.trim();
+    const icon = customIcon || document.getElementById('cat-icon').value || '🏷️';
+    const color = document.getElementById('cat-color').value || CATEGORY_COLORS[0].hex;
+    const bg = document.getElementById('cat-bg').value || CATEGORY_COLORS[0].bg;
+
+    if (!name) return showToast('Vui lòng nhập tên danh mục');
+
+    let savedId = null;
+    if (existing) {
+      Object.assign(existing, { name, icon, color, bg });
+      savedId = existing.id;
+    } else {
+      savedId = uid('cat');
+      state.categories.push({ id: savedId, name, icon, color, bg });
+    }
+    saveState();
+    render();
+    showToast(existing ? `Đã cập nhật "${name}"` : `Đã thêm danh mục "${name}"`);
+
+    if (returnContext === 'tx') {
+      returnToPendingTx(savedId);
+    } else if (returnContext === 'manager-tx') {
+      openCategoryManagerModal('tx');
+    } else {
+      openCategoryManagerModal();
+    }
+  });
+}
+
+function pickCategoryIcon(ic) {
+  const hidden = document.getElementById('cat-icon');
+  const custom = document.getElementById('cat-icon-custom');
+  const preview = document.getElementById('cat-icon-preview');
+  if (hidden) hidden.value = ic;
+  if (custom) custom.value = ic;
+  if (preview) preview.textContent = ic;
+  document.querySelectorAll('[data-cat-icon]').forEach(b => b.classList.toggle('active', b.dataset.catIcon === ic));
+}
+
+function syncCustomCategoryIcon(val) {
+  const trimmed = String(val || '').trim();
+  const display = trimmed || '🏷️';
+  const hidden = document.getElementById('cat-icon');
+  const preview = document.getElementById('cat-icon-preview');
+  if (hidden) hidden.value = display;
+  if (preview) preview.textContent = display;
+  document.querySelectorAll('[data-cat-icon]').forEach(b => b.classList.toggle('active', b.dataset.catIcon === trimmed));
+}
+
+function pickCategoryColor(hex, bg) {
+  const colorEl = document.getElementById('cat-color');
+  const bgEl = document.getElementById('cat-bg');
+  const preview = document.getElementById('cat-icon-preview');
+  if (colorEl) colorEl.value = hex;
+  if (bgEl) bgEl.value = bg;
+  if (preview) preview.style.background = bg;
+  document.querySelectorAll('[data-cat-color]').forEach(b => b.classList.toggle('active', b.dataset.catColor === hex));
+}
+
+function openDeleteCategoryModal(catId, returnContext = 'manager') {
+  if (state.categories.length <= 1) return showToast('Cần giữ lại ít nhất 1 danh mục');
+  const target = state.categories.find(c => c.id === catId);
+  if (!target) return;
+
+  const others = state.categories.filter(c => c.id !== catId);
+  const defaultFallback = others.find(c => c.id === 'saving_transfer') || others[0];
+  const usage = countCategoryUsage(catId);
+  const backAction = returnContext === 'manager-tx'
+    ? "openCategoryManagerModal('tx')"
+    : 'openCategoryManagerModal()';
+
+  const usageBlock = usage.total > 0 ? `
+    <div class="info-box" style="margin-bottom:14px;">
+      Danh mục <strong>${target.icon} ${escapeHtml(target.name)}</strong> đang được gắn với <strong>${usage.txCount} giao dịch</strong>${usage.recCount > 0 ? ` và <strong>${usage.recCount} khoản định kỳ</strong>` : ''}. Toàn bộ sẽ được chuyển sang danh mục bên dưới để không mất lịch sử.
+    </div>
+    <div class="form-group">
+      <label class="form-label">Chuyển dữ liệu sang danh mục</label>
+      <select id="del-cat-fallback" class="form-select">
+        ${others.map(c => `<option value="${c.id}" ${c.id === defaultFallback.id ? 'selected' : ''}>${c.icon} ${escapeHtml(c.name)}</option>`).join('')}
+      </select>
+    </div>
+  ` : `
+    <p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:var(--text-2);">
+      Bạn có chắc muốn xóa danh mục <strong>${target.icon} ${escapeHtml(target.name)}</strong>?
+    </p>
+  `;
+
+  openModal(`
+    <div class="modal-head">
+      <h3 class="modal-title">Xóa danh mục</h3>
+      <button type="button" class="close-btn" onclick="${backAction}">×</button>
+    </div>
+    ${usageBlock}
+    <button type="button" class="btn-danger" style="margin-top:0;padding:13px;font-size:13.5px;" onclick="confirmDeleteCategory('${catId}', '${returnContext}')">${usage.total > 0 ? 'Chuyển dữ liệu & Xóa' : 'Xóa danh mục'}</button>
+    <button type="button" class="pill-btn pill-slate" style="width:100%;margin-top:8px;padding:11px;" onclick="${backAction}">Hủy</button>
+  `);
+}
+
+function confirmDeleteCategory(catId, returnContext = 'manager') {
+  if (state.categories.length <= 1) return showToast('Cần giữ lại ít nhất 1 danh mục');
+  const others = state.categories.filter(c => c.id !== catId);
+  const fallbackEl = document.getElementById('del-cat-fallback');
+  const fallbackId = (fallbackEl && fallbackEl.value) || (others[0] ? others[0].id : '');
+
+  for (const tx of state.transactions) {
+    if (tx.categoryId === catId) tx.categoryId = fallbackId;
+  }
+  for (const rec of state.recurring) {
+    if (rec.categoryId === catId) rec.categoryId = fallbackId;
+  }
+  if (pendingTxDraft && pendingTxDraft.categoryId === catId) {
+    pendingTxDraft.categoryId = fallbackId;
+  }
+
+  state.categories = others;
+  saveState();
+  render();
+  showToast('Đã xóa danh mục');
+
+  if (returnContext === 'manager-tx') {
+    openCategoryManagerModal('tx');
+  } else {
+    openCategoryManagerModal();
+  }
 }
 
 function openRecurringModal(recId = null) {
@@ -1118,9 +1435,12 @@ function openRecurringModal(recId = null) {
         </select>
       </div>
       <div class="form-group">
-        <label class="form-label">Danh mục</label>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+          <label class="form-label" style="margin:0;">Danh mục</label>
+          <button type="button" class="link-btn" style="font-size:11px;" onclick="openCategoryManagerModal()">Quản lý danh mục</button>
+        </div>
         <select id="rec-cat" class="form-select">
-          ${CATEGORIES.map(c => `<option value="${c.id}" ${existing && existing.categoryId === c.id ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('')}
+          ${state.categories.map(c => `<option value="${c.id}" ${existing && existing.categoryId === c.id ? 'selected' : ''}>${c.icon} ${escapeHtml(c.name)}</option>`).join('')}
         </select>
       </div>
       <button type="submit" class="btn-primary">${existing ? 'Cập nhật' : 'Lưu khoản định kỳ'}</button>
@@ -1217,13 +1537,13 @@ function openPocketModal(pocketId = null) {
 
 function pickPocketIcon(ic) {
   document.getElementById('pk-icon').value = ic;
-  document.querySelectorAll('.pk-icon-btn').forEach(b => b.classList.toggle('active', b.dataset.pkIcon === ic));
+  document.querySelectorAll('.pk-icon-btn[data-pk-icon]').forEach(b => b.classList.toggle('active', b.dataset.pkIcon === ic));
 }
 
 function pickPocketColor(hex, soft) {
   document.getElementById('pk-color').value = hex;
   document.getElementById('pk-soft').value = soft;
-  document.querySelectorAll('.pk-color-btn').forEach(b => b.classList.toggle('active', b.dataset.pkColor === hex));
+  document.querySelectorAll('.pk-color-btn[data-pk-color]').forEach(b => b.classList.toggle('active', b.dataset.pkColor === hex));
 }
 
 function deletePocket(id) {
@@ -1239,16 +1559,17 @@ function deletePocket(id) {
 function openSettingsModal() {
   openModal(`
     <div class="modal-head">
-      <h3 class="modal-title">Dữ liệu & Sao lưu</h3>
+      <h3 class="modal-title">Cài đặt & Dữ liệu</h3>
       <button type="button" class="close-btn" onclick="closeModal()">×</button>
     </div>
-    <div style="background:var(--info-bg);color:var(--info-fg);border:1px solid var(--glass-border-soft);border-radius:16px;padding:13px;font-size:12px;line-height:1.55;margin-bottom:12px;">
+    <button type="button" class="settings-btn pill-blue" onclick="openCategoryManagerModal()"><span>Quản lý danh mục chi tiêu (${state.categories.length})</span><span>›</span></button>
+    <div class="info-box">
       <strong>Cài lên iPhone:</strong> Mở link bằng <strong>Safari</strong> → chạm <strong>Chia sẻ</strong> → <strong>Thêm vào Màn hình chính</strong>. App hoạt động cả khi offline và lưu dữ liệu bền vững bằng IndexedDB.
     </div>
     <button type="button" class="settings-btn pill-green" onclick="exportBackupJSON()"><span>Sao lưu toàn bộ dữ liệu (JSON)</span><span>↓</span></button>
     <button type="button" class="settings-btn pill-blue" onclick="triggerImportJSON()"><span>Khôi phục từ file sao lưu (JSON)</span><span>↑</span></button>
     <button type="button" class="settings-btn pill-slate" onclick="exportCSV()"><span>Xuất bảng chi tiêu ra CSV (Excel)</span><span>↓</span></button>
-    <button type="button" class="settings-btn" style="background:var(--pill-amber-bg);color:var(--pill-amber-fg);" onclick="resetDemoData()"><span>Khôi phục dữ liệu mẫu ban đầu</span><span>↺</span></button>
+    <button type="button" class="settings-btn pill-amber" onclick="resetDemoData()"><span>Khôi phục dữ liệu mẫu ban đầu</span><span>↺</span></button>
     <button type="button" class="settings-btn pill-rose" onclick="clearAllData()"><span>Xóa toàn bộ giao dịch (bắt đầu trắng)</span><span>✕</span></button>
   `);
 }
@@ -1282,6 +1603,9 @@ document.getElementById('json-import-input').addEventListener('change', (e) => {
         return showToast('File JSON không đúng định dạng Ví Túi Tiền');
       }
       state.pockets = parsed.pockets;
+      state.categories = (Array.isArray(parsed.categories) && parsed.categories.length > 0)
+        ? parsed.categories
+        : cloneDefaultCategories();
       state.transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
       state.recurring = Array.isArray(parsed.recurring) ? parsed.recurring : [];
       state.selectedPocketFilter = 'all';
@@ -1299,9 +1623,8 @@ document.getElementById('json-import-input').addEventListener('change', (e) => {
 function exportCSV() {
   const header = 'Ngay,Loai,SoTien,TuiTien,DanhMuc,GhiChu\n';
   const rows = state.transactions.map(t => {
-    const catObj = CATEGORIES.find(c => c.id === t.categoryId);
-    const cat = catObj ? catObj.name : '';
-    const pk = getPocketName(t.pocketId);
+    const cat = getCategoryById(t.categoryId).name.replace(/"/g, '""');
+    const pk = getPocketName(t.pocketId).replace(/"/g, '""');
     const note = (t.note || '').replace(/"/g, '""');
     return `${t.date},${t.type},${t.amount},"${pk}","${cat}","${note}"`;
   }).join('\n');
@@ -1332,7 +1655,7 @@ function clearAllData() {
 }
 
 // ============================================================================
-// 8. BOOTSTRAP
+// 9. BOOTSTRAP
 // ============================================================================
 document.querySelectorAll('.nav-tab').forEach(btn => {
   btn.addEventListener('click', () => switchTab(btn.dataset.tab));
