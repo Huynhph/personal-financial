@@ -27,14 +27,19 @@ const DEFAULT_INCOME_CATEGORIES = [
 ];
 
 const CATEGORY_ICONS = [
-  '🍔', '🏠', '🍼', '🛵', '🛍️', '💊', '☕', '✨',
-  '⚡', '📱', '🎬', '✈️', '📚', '🐾', '🎁', '🏋️',
-  '💄', '🔧', '💰', '🧾'
+  '🍔', '🍜', '🍕', '🍱', '☕', '🧋', '🍺', '🛒',
+  '🏠', '⚡', '💧', '📶', '📱', '🔧', '🧹', '🛋️',
+  '🍼', '🧸', '🎓', '📚', '🛵', '🚗', '⛽', '🚕',
+  '✈️', '🏨', '🏖️', '🛍️', '👕', '👟', '💄', '💈',
+  '💊', '🏥', '🦷', '🏋️', '🎬', '🎮', '🎵', '⚽',
+  '🐾', '🎁', '💐', '🧧', '💳', '🧾', '💰', '✨'
 ];
 
 const INCOME_CATEGORY_ICONS = [
-  '💼', '🎁', '📈', '💎', '💰', '🏦', '💳', '🪙',
-  '🏠', '🛒', '🎯', '✨', '🧾', '🎉', '🤝', '💸'
+  '💼', '💵', '💰', '💎', '📈', '📊', '🏦', '💳',
+  '🪙', '🧧', '🎁', '🎉', '🏆', '🤝', '💻', '🛒',
+  '🏪', '🏠', '🚗', '✈️', '🌱', '🌾', '🧾', '🔄',
+  '💸', '🎯', '⭐', '✨', '👑', '🔑', '📦', '🏅'
 ];
 
 const CATEGORY_COLORS = [
@@ -59,7 +64,12 @@ const POCKET_COLORS = [
   { id: 'slate', hex: '#475569', soft: '#F8FAFC' }
 ];
 
-const POCKET_ICONS = ['🏠', '👤', '🍼', '🐷', '🚗', '✈️', '💼', '🎁'];
+const POCKET_ICONS = [
+  '🏠', '👤', '🍼', '🐷', '💰', '💵', '💳', '🏦',
+  '💎', '📈', '🚗', '🛵', '✈️', '🏖️', '💼', '🎓',
+  '🎁', '🧧', '🛒', '🍔', '☕', '💊', '🏋️', '🐾',
+  '❤️', '🛡️', '🎯', '✨'
+];
 
 const state = {
   activeTab: 'home',
@@ -863,6 +873,126 @@ function renderIncomeLineChartSVG(buckets) {
   `;
 }
 
+function renderSavingLineChartSVG(buckets) {
+  const vals = buckets.map(b => b.value);
+  const minVal = Math.min(...vals);
+  const maxVal = Math.max(...vals);
+  const hasNonZero = vals.some(v => v !== 0);
+
+  const w = 360;
+  const h = 165;
+  const padL = 42;
+  const padR = 12;
+  const padT = 18;
+  const padB = 26;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+  const baseY = padT + plotH;
+  const slotW = plotW / Math.max(buckets.length, 1);
+
+  const xLabels = buckets.map((b, i) => {
+    const cx = padL + slotW * i + slotW / 2;
+    return `<text x="${cx.toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="9" font-weight="600" fill="var(--muted)">${b.label}</text>`;
+  }).join('');
+
+  if (!hasNonZero) {
+    return `
+      <svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block;height:auto;">
+        <line x1="${padL}" y1="${baseY.toFixed(1)}" x2="${w - padR}" y2="${baseY.toFixed(1)}" stroke="var(--divider)" stroke-width="1"/>
+        <text x="${padL - 5}" y="${(baseY + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--light)">0</text>
+        <line x1="${padL}" y1="${baseY.toFixed(1)}" x2="${w - padR}" y2="${baseY.toFixed(1)}" stroke="#8B5CF6" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="4 4"/>
+        <text x="${(padL + plotW / 2).toFixed(1)}" y="${(padT + plotH / 2).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--light)" font-weight="600">Chưa có dữ liệu tiết kiệm trong kỳ này</text>
+        ${xLabels}
+      </svg>
+    `;
+  }
+
+  const span = maxVal - minVal;
+  let yMin, yMax;
+  if (span === 0) {
+    if (maxVal > 0) {
+      yMin = 0;
+      yMax = maxVal * 1.15;
+    } else {
+      yMin = minVal * 1.15;
+      yMax = 0;
+    }
+  } else {
+    const pad = span * 0.22;
+    yMin = minVal >= 0 ? Math.max(0, minVal - pad) : minVal - pad;
+    yMax = maxVal <= 0 ? Math.min(0, maxVal + pad) : maxVal + pad;
+  }
+  const yRange = Math.max(yMax - yMin, 1);
+  const fmtAxis = (v) => {
+    if (Math.abs(v) < 1) return '0';
+    return `${v < 0 ? '-' : ''}${formatShortVND(v)}`;
+  };
+
+  const gridLines = [0, 0.5, 1].map(frac => {
+    const y = padT + plotH * (1 - frac);
+    const val = yMin + yRange * frac;
+    return `
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="var(--divider)" stroke-width="1"/>
+      <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--light)">${fmtAxis(val)}</text>
+    `;
+  }).join('');
+
+  const pts = buckets.map((b, i) => ({
+    x: padL + slotW * i + slotW / 2,
+    y: baseY - ((b.value - yMin) / yRange) * plotH,
+    value: b.value
+  }));
+
+  let linePath = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) {
+    const prev = pts[i - 1];
+    const curr = pts[i];
+    const midX = (prev.x + curr.x) / 2;
+    linePath += ` C ${midX.toFixed(1)} ${prev.y.toFixed(1)}, ${midX.toFixed(1)} ${curr.y.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+  }
+
+  const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${baseY.toFixed(1)} L ${pts[0].x.toFixed(1)} ${baseY.toFixed(1)} Z`;
+
+  const minIdx = pts.reduce((best, p, idx) => (p.value < pts[best].value ? idx : best), 0);
+  const maxIdx = pts.reduce((best, p, idx) => (p.value > pts[best].value ? idx : best), 0);
+  const dotsAndLabels = pts.map((p, i) => {
+    const showLabel = buckets.length <= 7 || i === minIdx || i === maxIdx;
+    const delay = Math.min(120 + i * 24, 340);
+    const valColor = p.value < 0 ? 'var(--rose)' : '#7C3AED';
+    const strokeColor = p.value < 0 ? '#E11D48' : '#8B5CF6';
+    const lblText = `${p.value < 0 ? '-' : ''}${formatShortVND(p.value)}`;
+    return `
+      <circle class="line-dot" style="animation-delay:${delay}ms" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.8" fill="var(--card-bg-strong)" stroke="${strokeColor}" stroke-width="2.2"/>
+      ${showLabel ? `<text x="${p.x.toFixed(1)}" y="${Math.max(11, p.y - 7).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="700" fill="${valColor}">${lblText}</text>` : ''}
+    `;
+  }).join('');
+
+  const defs = `
+    <defs>
+      <linearGradient id="savingAreaGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0.0"/>
+      </linearGradient>
+      <linearGradient id="savingLineGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#A78BFA"/>
+        <stop offset="55%" stop-color="#8B5CF6"/>
+        <stop offset="100%" stop-color="#6D28D9"/>
+      </linearGradient>
+    </defs>
+  `;
+
+  return `
+    <svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block;height:auto;">
+      ${defs}
+      ${gridLines}
+      <path class="line-area" d="${areaPath}" fill="url(#savingAreaGrad)"/>
+      <path class="line-draw" pathLength="1" d="${linePath}" fill="none" stroke="url(#savingLineGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      ${dotsAndLabels}
+      ${xLabels}
+    </svg>
+  `;
+}
+
 function renderDonutChartSVG(catRows, totalExp) {
   if (!catRows.length || totalExp <= 0) {
     return '<p style="text-align:center;font-size:12px;color:var(--light);padding:24px 0;">Chưa có dữ liệu chi tiêu</p>';
@@ -1274,6 +1404,10 @@ function renderReportsView() {
     }
   }
 
+  const currentBalance = getSelectedTotalBalance();
+  const savingBuckets = buckets.map(b => ({ label: b.label, value: currentBalance - b.value }));
+  const savingNet = currentBalance - totalExp;
+
   const catRows = buildCategoryBreakdown(expenses, 'expense', totalExp);
   const incRows = buildCategoryBreakdown(incomes, 'income', totalInc);
 
@@ -1339,6 +1473,17 @@ function renderReportsView() {
         <span class="chart-pill pill-green tabular-nums">+${formatShortVND(totalInc)}</span>
       </div>
       ${renderIncomeLineChartSVG(incomeBuckets)}
+    </div>
+
+    <div class="ios-card card-pad">
+      <div class="card-head-row">
+        <div>
+          <h3 class="card-title">Xu hướng Tiết kiệm</h3>
+          <p class="card-sub">Số dư hiện tại (${formatShortVND(currentBalance)}) − Chi tiêu</p>
+        </div>
+        <span class="chart-pill pill-violet tabular-nums">${savingNet < 0 ? '-' : ''}${formatShortVND(savingNet)}</span>
+      </div>
+      ${renderSavingLineChartSVG(savingBuckets)}
     </div>
 
     <div class="ios-card card-pad">
@@ -2133,6 +2278,7 @@ function openPocketModal(pocketId = null) {
   const existing = pocketId ? state.pockets.find(p => p.id === pocketId) : null;
   const selIcon = existing ? existing.icon : POCKET_ICONS[0];
   const selColor = existing ? existing.color : POCKET_COLORS[0].hex;
+  const selSoft = existing ? existing.soft : POCKET_COLORS[0].soft;
 
   openModal(`
     <div class="modal-head">
@@ -2158,7 +2304,11 @@ function openPocketModal(pocketId = null) {
         <div class="icon-grid">
           ${POCKET_ICONS.map(ic => `<button type="button" data-pk-icon="${ic}" class="pk-icon-btn ${ic === selIcon ? 'active' : ''}" onclick="pickPocketIcon('${ic}')">${ic}</button>`).join('')}
         </div>
-        <input type="hidden" id="pk-icon" value="${selIcon}" />
+        <div class="emoji-custom-row">
+          <span id="pk-icon-preview" class="emoji-preview" style="background:${selSoft}">${selIcon}</span>
+          <input type="text" id="pk-icon-custom" class="form-input" maxlength="8" value="${escapeHtml(selIcon)}" placeholder="Hoặc nhập emoji bất kỳ từ bàn phím" oninput="syncCustomPocketIcon(this.value)" />
+        </div>
+        <input type="hidden" id="pk-icon" value="${escapeHtml(selIcon)}" />
       </div>
       <div class="form-group">
         <label class="form-label">Màu sắc</label>
@@ -2166,7 +2316,7 @@ function openPocketModal(pocketId = null) {
           ${POCKET_COLORS.map(c => `<button type="button" data-pk-color="${c.hex}" class="pk-color-btn ${c.hex === selColor ? 'active' : ''}" style="background:${c.hex}" onclick="pickPocketColor('${c.hex}', '${c.soft}')"></button>`).join('')}
         </div>
         <input type="hidden" id="pk-color" value="${selColor}" />
-        <input type="hidden" id="pk-soft" value="${existing ? existing.soft : POCKET_COLORS[0].soft}" />
+        <input type="hidden" id="pk-soft" value="${selSoft}" />
       </div>
       <button type="submit" class="btn-primary">${existing ? 'Lưu thay đổi' : 'Tạo túi tiền'}</button>
       ${existing && state.pockets.length > 1 ? `<button type="button" class="btn-danger" onclick="deletePocket('${existing.id}')">Xóa túi này</button>` : ''}
@@ -2191,7 +2341,8 @@ function openPocketModal(pocketId = null) {
       initialBalance = parsed.value;
     }
 
-    const icon = document.getElementById('pk-icon').value;
+    const customIcon = document.getElementById('pk-icon-custom')?.value.trim() || '';
+    const icon = customIcon || document.getElementById('pk-icon').value || '💰';
     const color = document.getElementById('pk-color').value;
     const soft = document.getElementById('pk-soft').value;
 
@@ -2212,13 +2363,30 @@ function openPocketModal(pocketId = null) {
 }
 
 function pickPocketIcon(ic) {
-  document.getElementById('pk-icon').value = ic;
+  const hidden = document.getElementById('pk-icon');
+  const custom = document.getElementById('pk-icon-custom');
+  const preview = document.getElementById('pk-icon-preview');
+  if (hidden) hidden.value = ic;
+  if (custom) custom.value = ic;
+  if (preview) preview.textContent = ic;
   document.querySelectorAll('.pk-icon-btn[data-pk-icon]').forEach(b => b.classList.toggle('active', b.dataset.pkIcon === ic));
+}
+
+function syncCustomPocketIcon(val) {
+  const trimmed = String(val || '').trim();
+  const display = trimmed || '💰';
+  const hidden = document.getElementById('pk-icon');
+  const preview = document.getElementById('pk-icon-preview');
+  if (hidden) hidden.value = display;
+  if (preview) preview.textContent = display;
+  document.querySelectorAll('.pk-icon-btn[data-pk-icon]').forEach(b => b.classList.toggle('active', b.dataset.pkIcon === trimmed));
 }
 
 function pickPocketColor(hex, soft) {
   document.getElementById('pk-color').value = hex;
   document.getElementById('pk-soft').value = soft;
+  const preview = document.getElementById('pk-icon-preview');
+  if (preview) preview.style.background = soft;
   document.querySelectorAll('.pk-color-btn[data-pk-color]').forEach(b => b.classList.toggle('active', b.dataset.pkColor === hex));
 }
 
