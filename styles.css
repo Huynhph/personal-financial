@@ -1181,6 +1181,16 @@ button {
   color: var(--blue);
 }
 
+.cat-kind-switch {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  background: var(--track-bg);
+  padding: 4px;
+  border-radius: 15px;
+  margin-bottom: 12px;
+}
+
 .cat-mgr-list {
   display: flex;
   flex-direction: column;
