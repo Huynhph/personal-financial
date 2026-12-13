@@ -4,6 +4,8 @@ const STORAGE_KEY = 'vi_tui_tien_pwa_v1';
 const IDB_NAME = 'vi_tui_tien_idb';
 const IDB_STORE = 'app_state';
 const IDB_RECORD_KEY = 'main';
+const LOCK_STORAGE_KEY = 'vi_tui_tien_lock_v1';
+const IDB_LOCK_KEY = 'lock_config';
 
 const DEFAULT_CATEGORIES = [
   { id: 'food', name: 'Ăn uống', icon: '🍔', color: '#F97316', bg: '#FFF7ED' },
@@ -124,12 +126,12 @@ function openIDB() {
   });
 }
 
-async function idbRead() {
+async function idbReadKey(key) {
   try {
     const db = await openIDB();
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get(IDB_RECORD_KEY);
+      const req = tx.objectStore(IDB_STORE).get(key);
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => reject(req.error);
     });
@@ -138,16 +140,24 @@ async function idbRead() {
   }
 }
 
-async function idbWrite(payload) {
+async function idbWriteKey(key, payload) {
   try {
     const db = await openIDB();
     await new Promise((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(payload, IDB_RECORD_KEY);
+      tx.objectStore(IDB_STORE).put(payload, key);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
   } catch (e) {}
+}
+
+async function idbRead() {
+  return idbReadKey(IDB_RECORD_KEY);
+}
+
+async function idbWrite(payload) {
+  return idbWriteKey(IDB_RECORD_KEY, payload);
 }
 
 function getPersistPayload() {
@@ -2324,11 +2334,20 @@ function saveBalanceScope() {
 }
 
 function openSettingsModal() {
+  const lockOn = lockConfig.enabled && Boolean(lockConfig.pinHash);
+  const lockBadge = lockOn
+    ? `<span class="sec-badge pill-green">${lockConfig.biometricEnabled ? 'Face ID + PIN' : `PIN ${lockConfig.pinLength} số`}</span>`
+    : '<span class="sec-badge pill-slate">Đang tắt</span>';
+
   openModal(`
     <div class="modal-head">
       <h3 class="modal-title">Cài đặt & Dữ liệu</h3>
       <button type="button" class="close-btn" onclick="closeModal()">×</button>
     </div>
+    <button type="button" class="settings-btn ${lockOn ? 'pill-green' : 'pill-slate'}" onclick="openSecurityModal()">
+      <span>Khóa bảo mật (Passcode & Face ID)</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;">${lockBadge}<span>›</span></span>
+    </button>
     <button type="button" class="settings-btn pill-blue" onclick="openCategoryManagerModal(null, 'expense')"><span>Quản lý danh mục (${state.categories.length} chi • ${state.incomeCategories.length} thu)</span><span>›</span></button>
     <div class="info-box">
       <strong>Sao lưu chuẩn iPhone:</strong> Bấm sao lưu sẽ mở bảng <strong>Chia sẻ iOS</strong> để bạn chọn <strong>Lưu vào Tệp</strong> (hoặc AirDrop) mà không cần đăng nhập tài khoản.
@@ -2348,12 +2367,17 @@ async function shareOrDownloadFile(content, filename, mimeType, shareTitle, fall
     if (typeof File !== 'undefined' && navigator.share && navigator.canShare) {
       const file = new File([blob], filename, { type: mimeType });
       if (navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          title: shareTitle,
-          files: [file]
-        });
-        showToast('Đã chia sẻ / Lưu file thành công');
-        return;
+        suspendAutoLock(30000);
+        try {
+          await navigator.share({
+            title: shareTitle,
+            files: [file]
+          });
+          showToast('Đã chia sẻ / Lưu file thành công');
+          return;
+        } finally {
+          suspendAutoLock(1500);
+        }
       }
     }
   } catch (err) {
@@ -2384,11 +2408,13 @@ function exportBackupJSON() {
 
 function triggerImportJSON() {
   const input = document.getElementById('json-import-input');
+  suspendAutoLock(30000);
   input.value = '';
   input.click();
 }
 
 document.getElementById('json-import-input').addEventListener('change', (e) => {
+  suspendAutoLock(1500);
   const file = e.target.files && e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
@@ -2449,13 +2475,788 @@ function clearAllData() {
 }
 
 // ============================================================================
-// 9. BOOTSTRAP
+// 9. SECURITY LOCK (PASSCODE 4/6 DIGITS + FACE ID / WEBAUTHN PASSKEY)
+// ============================================================================
+const DEFAULT_LOCK_CONFIG = {
+  enabled: false,
+  pinLength: 4,
+  pinSalt: '',
+  pinHash: '',
+  biometricEnabled: false,
+  credentialId: '',
+  autoLockSec: 0
+};
+
+let lockConfig = { ...DEFAULT_LOCK_CONFIG };
+
+const lockRuntime = {
+  isLocked: false,
+  unlockedOnce: false,
+  pinBuffer: '',
+  errorMsg: '',
+  failedAttempts: 0,
+  lockoutUntil: 0,
+  lockoutTimer: null,
+  hiddenAt: 0,
+  suspendUntil: 0,
+  verifying: false,
+  bioBusy: false,
+  setupPinLen: 4
+};
+
+function suspendAutoLock(ms = 20000) {
+  lockRuntime.suspendUntil = Math.max(lockRuntime.suspendUntil, Date.now() + ms);
+}
+
+function randomBytes(length) {
+  const arr = new Uint8Array(length);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(arr);
+  } else {
+    for (let i = 0; i < length; i++) arr[i] = Math.floor(Math.random() * 256);
+  }
+  return arr;
+}
+
+function randomHex(byteLen = 16) {
+  return Array.from(randomBytes(byteLen), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function bytesToBase64Url(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function base64UrlToBytes(b64url) {
+  const pad = '='.repeat((4 - (b64url.length % 4)) % 4);
+  const b64 = (b64url + pad).replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(b64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+function utf8ToBytes(str) {
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(str);
+  }
+  const bytes = [];
+  for (let i = 0; i < str.length; i++) {
+    let code = str.charCodeAt(i);
+    if (code < 0x80) {
+      bytes.push(code);
+    } else if (code < 0x800) {
+      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    } else if (code < 0xd800 || code >= 0xe000) {
+      bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    } else {
+      i++;
+      code = 0x10000 + (((code & 0x3ff) << 10) | (str.charCodeAt(i) & 0x3ff));
+      bytes.push(
+        0xf0 | (code >> 18),
+        0x80 | ((code >> 12) & 0x3f),
+        0x80 | ((code >> 6) & 0x3f),
+        0x80 | (code & 0x3f)
+      );
+    }
+  }
+  return new Uint8Array(bytes);
+}
+
+function sha256FallbackHex(str) {
+  const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ];
+  let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+  let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+
+  const bytes = utf8ToBytes(str);
+  const bitLen = bytes.length * 8;
+  const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+  const msg = new Uint8Array(paddedLen);
+  msg.set(bytes);
+  msg[bytes.length] = 0x80;
+  const dv = new DataView(msg.buffer);
+  dv.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+  dv.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+  const w = new Uint32Array(64);
+  const rotr = (n, x) => (x >>> n) | (x << (32 - n));
+
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(offset + i * 4, false);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(7, w[i - 15]) ^ rotr(18, w[i - 15]) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(17, w[i - 2]) ^ rotr(19, w[i - 2]) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+      const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0;
+      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+  }
+
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map(n => n.toString(16).padStart(8, '0')).join('');
+}
+
+async function sha256Hex(str) {
+  if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function') {
+    try {
+      const digest = await crypto.subtle.digest('SHA-256', utf8ToBytes(str));
+      return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) {}
+  }
+  return sha256FallbackHex(str);
+}
+
+async function hashPin(pin, salt) {
+  return sha256Hex(`${salt}:${pin}:vi_tui_tien_lock_v1`);
+}
+
+function normalizeLockConfig(raw) {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_LOCK_CONFIG };
+  const pinLength = Number(raw.pinLength) === 6 ? 6 : 4;
+  const autoLockSec = [0, 60, 300].includes(Number(raw.autoLockSec)) ? Number(raw.autoLockSec) : 0;
+  const pinHash = typeof raw.pinHash === 'string' ? raw.pinHash : '';
+  const pinSalt = typeof raw.pinSalt === 'string' ? raw.pinSalt : '';
+  const enabled = Boolean(raw.enabled && pinHash && pinSalt);
+  const credentialId = typeof raw.credentialId === 'string' ? raw.credentialId : '';
+  const biometricEnabled = Boolean(enabled && raw.biometricEnabled && credentialId);
+  return { enabled, pinLength, pinSalt, pinHash, biometricEnabled, credentialId, autoLockSec };
+}
+
+function loadLockConfigSync() {
+  try {
+    const raw = localStorage.getItem(LOCK_STORAGE_KEY);
+    if (raw) {
+      lockConfig = normalizeLockConfig(JSON.parse(raw));
+      return true;
+    }
+  } catch (e) {}
+  lockConfig = { ...DEFAULT_LOCK_CONFIG };
+  return false;
+}
+
+async function loadLockConfigAsync() {
+  const fromIdb = await idbReadKey(IDB_LOCK_KEY);
+  if (fromIdb && typeof fromIdb === 'object') {
+    const normalized = normalizeLockConfig(fromIdb);
+    if (normalized.enabled && !lockConfig.enabled) {
+      lockConfig = normalized;
+      try { localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify(lockConfig)); } catch (e) {}
+      return true;
+    }
+  }
+  return false;
+}
+
+function saveLockConfig() {
+  try { localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify(lockConfig)); } catch (e) {}
+  idbWriteKey(IDB_LOCK_KEY, lockConfig);
+  syncQuickLockButton();
+}
+
+function isBiometricSupportedSync() {
+  return typeof window !== 'undefined' &&
+    Boolean(window.isSecureContext) &&
+    typeof window.PublicKeyCredential !== 'undefined' &&
+    Boolean(navigator.credentials);
+}
+
+async function checkPlatformBiometric() {
+  if (!isBiometricSupportedSync()) return false;
+  try {
+    if (typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
+      return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function getAutoLockLabel(sec) {
+  if (sec === 60) return 'Sau 1 phút';
+  if (sec === 300) return 'Sau 5 phút';
+  return 'Ngay lập tức';
+}
+
+function syncQuickLockButton() {
+  const btn = document.getElementById('btn-quick-lock');
+  if (!btn) return;
+  btn.classList.toggle('hidden', !(lockConfig.enabled && lockConfig.pinHash));
+}
+
+function faceIdIconSVG(size = 18) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H5a2 2 0 0 0-2 2v2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M17 21h2a2 2 0 0 0 2-2v-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/><path d="M12 9v3.5a1 1 0 0 1-1 1"/><path d="M9.5 16a3.5 3.5 0 0 0 5 0"/></svg>`;
+}
+
+function lockIconSVG(size = 24) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2.5" ry="2.5"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+}
+
+function updateLockDotsUI(isError = false) {
+  const dotsWrap = document.getElementById('lock-pin-dots');
+  if (!dotsWrap) return;
+  const dots = dotsWrap.querySelectorAll('.pin-dot');
+  dots.forEach((dot, idx) => {
+    dot.classList.toggle('filled', idx < lockRuntime.pinBuffer.length);
+  });
+  dotsWrap.classList.toggle('error', isError);
+}
+
+function setLockError(msg) {
+  lockRuntime.errorMsg = msg || '';
+  const el = document.getElementById('lock-error');
+  if (el) el.textContent = lockRuntime.errorMsg;
+}
+
+function renderLockScreen() {
+  const screen = document.getElementById('lock-screen');
+  if (!screen) return;
+  const canBio = lockConfig.biometricEnabled && Boolean(lockConfig.credentialId) && isBiometricSupportedSync();
+  const isLockedOut = Date.now() < lockRuntime.lockoutUntil;
+  const dotsHTML = Array.from({ length: lockConfig.pinLength }, (_, idx) =>
+    `<span class="pin-dot ${idx < lockRuntime.pinBuffer.length ? 'filled' : ''}"></span>`
+  ).join('');
+
+  const keyBtn = (d) => `<button type="button" class="pin-key tabular-nums" ${isLockedOut ? 'disabled' : ''} onclick="pressLockDigit('${d}')">${d}</button>`;
+  const leftBottom = canBio
+    ? `<button type="button" class="pin-key pin-key-ghost" aria-label="Mở bằng Face ID" onclick="unlockWithBiometric()">${faceIdIconSVG(24)}</button>`
+    : '<span aria-hidden="true"></span>';
+
+  screen.innerHTML = `
+    <div class="lock-panel">
+      <div class="lock-badge">${lockIconSVG(25)}</div>
+      <h2 class="lock-title">Tài Chính Cá Nhân</h2>
+      <p class="lock-sub">Nhập Passcode ${lockConfig.pinLength} số để mở khóa</p>
+      <div id="lock-pin-dots" class="pin-dots">${dotsHTML}</div>
+      <p id="lock-error" class="lock-error">${escapeHtml(lockRuntime.errorMsg)}</p>
+      ${canBio ? `
+        <button type="button" id="btn-lock-bio" class="lock-bio-btn" onclick="unlockWithBiometric()">
+          ${faceIdIconSVG(16)}
+          <span>Mở bằng Face ID</span>
+        </button>
+      ` : ''}
+      <div class="pin-keypad">
+        ${['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(keyBtn).join('')}
+        ${leftBottom}
+        ${keyBtn('0')}
+        <button type="button" class="pin-key pin-key-ghost" aria-label="Xóa một số" ${isLockedOut ? 'disabled' : ''} onclick="pressLockBackspace()">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function lockApp(manual = false) {
+  if (!lockConfig.enabled || !lockConfig.pinHash) return;
+  if (manual) closeModal();
+  if (document.activeElement && typeof document.activeElement.blur === 'function') {
+    document.activeElement.blur();
+  }
+  lockRuntime.isLocked = true;
+  lockRuntime.pinBuffer = '';
+  lockRuntime.verifying = false;
+  if (Date.now() >= lockRuntime.lockoutUntil) {
+    lockRuntime.errorMsg = '';
+  }
+  document.documentElement.classList.add('app-locked');
+  const screen = document.getElementById('lock-screen');
+  if (screen) {
+    screen.classList.remove('hidden', 'unlocking');
+    renderLockScreen();
+  }
+}
+
+function unlockApp() {
+  lockRuntime.isLocked = false;
+  lockRuntime.unlockedOnce = true;
+  lockRuntime.pinBuffer = '';
+  lockRuntime.errorMsg = '';
+  lockRuntime.failedAttempts = 0;
+  lockRuntime.lockoutUntil = 0;
+  lockRuntime.verifying = false;
+  clearInterval(lockRuntime.lockoutTimer);
+  lockRuntime.lockoutTimer = null;
+
+  document.documentElement.classList.remove('app-locked');
+  const screen = document.getElementById('lock-screen');
+  if (screen && !screen.classList.contains('hidden')) {
+    screen.classList.add('unlocking');
+    setTimeout(() => {
+      if (!lockRuntime.isLocked) {
+        screen.classList.add('hidden');
+        screen.classList.remove('unlocking');
+        screen.innerHTML = '';
+      }
+    }, 165);
+  }
+}
+
+function startLockoutCountdown() {
+  clearInterval(lockRuntime.lockoutTimer);
+  const tick = () => {
+    const leftSec = Math.ceil((lockRuntime.lockoutUntil - Date.now()) / 1000);
+    if (leftSec <= 0) {
+      clearInterval(lockRuntime.lockoutTimer);
+      lockRuntime.lockoutTimer = null;
+      lockRuntime.lockoutUntil = 0;
+      lockRuntime.failedAttempts = 0;
+      lockRuntime.errorMsg = '';
+      if (lockRuntime.isLocked) renderLockScreen();
+      return;
+    }
+    setLockError(`Nhập sai quá nhiều lần. Thử lại sau ${leftSec}s`);
+  };
+  tick();
+  lockRuntime.lockoutTimer = setInterval(tick, 1000);
+}
+
+function pressLockDigit(digit) {
+  if (!lockRuntime.isLocked || lockRuntime.verifying) return;
+  if (Date.now() < lockRuntime.lockoutUntil) return;
+  if (lockRuntime.pinBuffer.length >= lockConfig.pinLength) return;
+
+  lockRuntime.pinBuffer += String(digit);
+  if (lockRuntime.errorMsg) setLockError('');
+  updateLockDotsUI(false);
+
+  if (lockRuntime.pinBuffer.length === lockConfig.pinLength) {
+    verifyLockPin();
+  }
+}
+
+function pressLockBackspace() {
+  if (!lockRuntime.isLocked || lockRuntime.verifying) return;
+  if (Date.now() < lockRuntime.lockoutUntil) return;
+  if (!lockRuntime.pinBuffer.length) return;
+  lockRuntime.pinBuffer = lockRuntime.pinBuffer.slice(0, -1);
+  updateLockDotsUI(false);
+}
+
+async function verifyLockPin() {
+  lockRuntime.verifying = true;
+  const candidate = lockRuntime.pinBuffer;
+  const hashed = await hashPin(candidate, lockConfig.pinSalt);
+  lockRuntime.verifying = false;
+
+  if (hashed === lockConfig.pinHash) {
+    unlockApp();
+    return;
+  }
+
+  lockRuntime.failedAttempts += 1;
+  updateLockDotsUI(true);
+  const dotsWrap = document.getElementById('lock-pin-dots');
+  if (dotsWrap) {
+    dotsWrap.classList.remove('shake');
+    void dotsWrap.offsetWidth;
+    dotsWrap.classList.add('shake');
+  }
+
+  if (lockRuntime.failedAttempts >= 5) {
+    lockRuntime.pinBuffer = '';
+    lockRuntime.lockoutUntil = Date.now() + 15000;
+    renderLockScreen();
+    startLockoutCountdown();
+    return;
+  }
+
+  const remain = 5 - lockRuntime.failedAttempts;
+  setLockError(`Passcode không đúng (còn ${remain} lần thử)`);
+  setTimeout(() => {
+    if (!lockRuntime.isLocked) return;
+    lockRuntime.pinBuffer = '';
+    updateLockDotsUI(false);
+    const dw = document.getElementById('lock-pin-dots');
+    if (dw) dw.classList.remove('shake');
+  }, 300);
+}
+
+async function registerBiometric() {
+  if (!isBiometricSupportedSync()) {
+    return showToast('Face ID chỉ hoạt động trên HTTPS (sau khi deploy Vercel)');
+  }
+  const available = await checkPlatformBiometric();
+  if (!available) {
+    return showToast('Thiết bị này chưa bật Face ID / Touch ID');
+  }
+  if (lockRuntime.bioBusy) return;
+  lockRuntime.bioBusy = true;
+  suspendAutoLock(45000);
+
+  try {
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge: randomBytes(32),
+        rp: {
+          name: 'Tài Chính Cá Nhân',
+          id: window.location.hostname
+        },
+        user: {
+          id: randomBytes(16),
+          name: 'owner@taichinhcanhan.local',
+          displayName: 'Chủ tài khoản'
+        },
+        pubKeyCredParams: [
+          { alg: -7, type: 'public-key' },
+          { alg: -257, type: 'public-key' }
+        ],
+        authenticatorSelection: {
+          authenticatorAttachment: 'platform',
+          userVerification: 'required',
+          residentKey: 'preferred'
+        },
+        timeout: 60000,
+        attestation: 'none'
+      }
+    });
+
+    if (!cred || !cred.rawId) {
+      showToast('Không thể kích hoạt Face ID');
+      return;
+    }
+
+    lockConfig.credentialId = bytesToBase64Url(new Uint8Array(cred.rawId));
+    lockConfig.biometricEnabled = true;
+    saveLockConfig();
+    showToast('Đã bật mở khóa bằng Face ID');
+    openSecurityModal();
+  } catch (err) {
+    if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
+      showToast('Đã hủy xác thực Face ID');
+    } else {
+      showToast('Không thể thiết lập Face ID trên trình duyệt này');
+    }
+  } finally {
+    lockRuntime.bioBusy = false;
+    suspendAutoLock(1500);
+  }
+}
+
+async function unlockWithBiometric() {
+  if (!lockRuntime.isLocked || lockRuntime.bioBusy) return;
+  if (!lockConfig.biometricEnabled || !lockConfig.credentialId || !isBiometricSupportedSync()) {
+    return setLockError('Hãy nhập Passcode để mở khóa');
+  }
+  lockRuntime.bioBusy = true;
+  suspendAutoLock(45000);
+  const bioBtn = document.getElementById('btn-lock-bio');
+  if (bioBtn) bioBtn.disabled = true;
+
+  try {
+    const assertion = await navigator.credentials.get({
+      publicKey: {
+        challenge: randomBytes(32),
+        rpId: window.location.hostname,
+        allowCredentials: [{
+          id: base64UrlToBytes(lockConfig.credentialId),
+          type: 'public-key',
+          transports: ['internal']
+        }],
+        userVerification: 'required',
+        timeout: 60000
+      }
+    });
+
+    if (assertion) {
+      unlockApp();
+    }
+  } catch (err) {
+    if (lockRuntime.isLocked) {
+      setLockError('Chạm Face ID để thử lại hoặc nhập Passcode');
+    }
+  } finally {
+    lockRuntime.bioBusy = false;
+    suspendAutoLock(1500);
+    const btn = document.getElementById('btn-lock-bio');
+    if (btn) btn.disabled = false;
+  }
+}
+
+function toggleBiometricLock() {
+  if (!lockConfig.enabled || !lockConfig.pinHash) {
+    return showToast('Hãy thiết lập Passcode trước khi bật Face ID');
+  }
+  if (lockConfig.biometricEnabled) {
+    lockConfig.biometricEnabled = false;
+    lockConfig.credentialId = '';
+    saveLockConfig();
+    showToast('Đã tắt mở khóa bằng Face ID');
+    openSecurityModal();
+    return;
+  }
+  registerBiometric();
+}
+
+function setAutoLockSec(sec) {
+  if (![0, 60, 300].includes(sec)) return;
+  lockConfig.autoLockSec = sec;
+  saveLockConfig();
+  showToast(`Tự động khóa: ${getAutoLockLabel(sec)}`);
+  openSecurityModal();
+}
+
+function openSecurityModal() {
+  const lockOn = lockConfig.enabled && Boolean(lockConfig.pinHash);
+  const bioSupported = isBiometricSupportedSync();
+
+  const bodyHTML = lockOn ? `
+    <div class="sec-status-card">
+      <div class="sec-status-row">
+        <span>Khóa Passcode</span>
+        <strong class="text-emerald">Đang bật (${lockConfig.pinLength} số)</strong>
+      </div>
+      <div class="sec-status-row">
+        <span>Face ID / Touch ID</span>
+        <strong class="${lockConfig.biometricEnabled ? 'text-emerald' : ''}">${lockConfig.biometricEnabled ? 'Đang bật' : (bioSupported ? 'Chưa bật' : 'Cần HTTPS')}</strong>
+      </div>
+      <div class="sec-status-row">
+        <span>Tự động khóa khi rời app</span>
+        <strong>${getAutoLockLabel(lockConfig.autoLockSec)}</strong>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Tự động khóa sau khi chuyển ứng dụng</label>
+      <div class="sec-timer-grid">
+        ${[
+          { sec: 0, label: 'Ngay lập tức' },
+          { sec: 60, label: 'Sau 1 phút' },
+          { sec: 300, label: 'Sau 5 phút' }
+        ].map(opt => `
+          <button type="button" class="sec-timer-btn ${lockConfig.autoLockSec === opt.sec ? 'active' : ''}" onclick="setAutoLockSec(${opt.sec})">${opt.label}</button>
+        `).join('')}
+      </div>
+    </div>
+
+    <button type="button" class="settings-btn ${lockConfig.biometricEnabled ? 'pill-slate' : 'pill-blue'}" onclick="toggleBiometricLock()">
+      <span>${lockConfig.biometricEnabled ? 'Tắt mở khóa bằng Face ID' : 'Bật mở khóa bằng Face ID (Passkey)'}</span>
+      <span>${lockConfig.biometricEnabled ? '✕' : '›'}</span>
+    </button>
+    <button type="button" class="settings-btn pill-slate" onclick="openPinSetupModal('change')">
+      <span>Đổi Passcode (4 hoặc 6 số)</span>
+      <span>›</span>
+    </button>
+    <button type="button" class="settings-btn pill-amber" onclick="lockApp(true)">
+      <span>Khóa ứng dụng ngay</span>
+      <span>🔒</span>
+    </button>
+    <button type="button" class="btn-danger" onclick="openPinSetupModal('disable')">Tắt khóa bảo mật</button>
+  ` : `
+    <div class="info-box">
+      <strong>Bảo vệ dữ liệu cá nhân:</strong> Thiết lập mã <strong>Passcode 4 hoặc 6 số</strong> (lưu dạng băm SHA-256 trên máy, hoạt động 100% offline). Sau khi bật Passcode, bạn có thể kích hoạt thêm <strong>Face ID</strong> trên iPhone.
+    </div>
+    <p style="margin:0 0 14px;font-size:12px;line-height:1.5;color:var(--muted);">
+      Lưu ý: Passcode lưu cục bộ trên thiết bị này. Hãy sao lưu file JSON định kỳ để không mất dữ liệu nếu quên mã.
+    </p>
+    <button type="button" class="btn-primary" onclick="openPinSetupModal('enable')">Thiết lập Passcode</button>
+  `;
+
+  openModal(`
+    <div class="modal-head">
+      <div>
+        <h3 class="modal-title">Khóa bảo mật</h3>
+        <p style="margin:2px 0 0;font-size:11px;color:var(--muted);">Passcode & Face ID trên thiết bị</p>
+      </div>
+      <button type="button" class="close-btn" onclick="openSettingsModal()">×</button>
+    </div>
+    ${bodyHTML}
+  `);
+}
+
+function setPinSetupLength(len) {
+  lockRuntime.setupPinLen = len === 6 ? 6 : 4;
+  document.querySelectorAll('[data-pin-len]').forEach(b => {
+    b.classList.toggle('active', Number(b.dataset.pinLen) === lockRuntime.setupPinLen);
+  });
+  const p1 = document.getElementById('sec-pin-new');
+  const p2 = document.getElementById('sec-pin-confirm');
+  [p1, p2].forEach(el => {
+    if (!el) return;
+    el.maxLength = lockRuntime.setupPinLen;
+    el.value = el.value.replace(/[^0-9]/g, '').slice(0, lockRuntime.setupPinLen);
+    el.placeholder = `Nhập ${lockRuntime.setupPinLen} chữ số`;
+  });
+}
+
+function openPinSetupModal(mode = 'enable') {
+  const isEnable = mode === 'enable';
+  const isChange = mode === 'change';
+  const isDisable = mode === 'disable';
+  lockRuntime.setupPinLen = isChange ? lockConfig.pinLength : 4;
+
+  const title = isEnable
+    ? 'Thiết lập Passcode'
+    : (isChange ? 'Đổi Passcode' : 'Tắt khóa bảo mật');
+
+  const currentFieldHTML = (isChange || isDisable) ? `
+    <div class="form-group">
+      <label class="form-label">Passcode hiện tại (${lockConfig.pinLength} số)</label>
+      <input type="password" id="sec-pin-current" class="form-input pin-setup-input tabular-nums" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="${lockConfig.pinLength}" placeholder="Nhập ${lockConfig.pinLength} chữ số" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,${lockConfig.pinLength})" />
+    </div>
+  ` : '';
+
+  const newFieldsHTML = !isDisable ? `
+    <div class="form-group">
+      <label class="form-label">Độ dài Passcode</label>
+      <div class="cat-kind-switch" style="margin-bottom:0;">
+        <button type="button" data-pin-len="4" class="tx-type-btn ${lockRuntime.setupPinLen === 4 ? 'active' : ''}" onclick="setPinSetupLength(4)">4 số</button>
+        <button type="button" data-pin-len="6" class="tx-type-btn ${lockRuntime.setupPinLen === 6 ? 'active' : ''}" onclick="setPinSetupLength(6)">6 số</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">${isChange ? 'Passcode mới' : 'Nhập Passcode'}</label>
+      <input type="password" id="sec-pin-new" class="form-input pin-setup-input tabular-nums" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="${lockRuntime.setupPinLen}" placeholder="Nhập ${lockRuntime.setupPinLen} chữ số" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,lockRuntime.setupPinLen)" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nhập lại Passcode</label>
+      <input type="password" id="sec-pin-confirm" class="form-input pin-setup-input tabular-nums" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="${lockRuntime.setupPinLen}" placeholder="Nhập lại ${lockRuntime.setupPinLen} chữ số" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,lockRuntime.setupPinLen)" />
+    </div>
+  ` : `
+    <p style="margin:0 0 12px;font-size:12.5px;line-height:1.5;color:var(--muted);">
+      Nhập Passcode hiện tại để xác nhận tắt khóa ứng dụng (bao gồm cả Face ID nếu đang bật).
+    </p>
+  `;
+
+  openModal(`
+    <div class="modal-head">
+      <h3 class="modal-title">${title}</h3>
+      <button type="button" class="close-btn" onclick="openSecurityModal()">×</button>
+    </div>
+    <form id="sec-pin-form" novalidate>
+      ${currentFieldHTML}
+      ${newFieldsHTML}
+      <button type="submit" class="${isDisable ? 'btn-danger' : 'btn-primary'}" style="${isDisable ? 'margin-top:4px;padding:13px;font-size:13.5px;' : ''}">
+        ${isEnable ? 'Lưu Passcode' : (isChange ? 'Cập nhật Passcode' : 'Xác nhận tắt khóa')}
+      </button>
+    </form>
+  `);
+
+  document.getElementById('sec-pin-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    if (isChange || isDisable) {
+      const curVal = (document.getElementById('sec-pin-current')?.value || '').trim();
+      if (curVal.length !== lockConfig.pinLength) {
+        return showToast(`Vui lòng nhập đủ ${lockConfig.pinLength} số hiện tại`);
+      }
+      const curHash = await hashPin(curVal, lockConfig.pinSalt);
+      if (curHash !== lockConfig.pinHash) {
+        return showToast('Passcode hiện tại không đúng');
+      }
+    }
+
+    if (isDisable) {
+      lockConfig = { ...DEFAULT_LOCK_CONFIG };
+      saveLockConfig();
+      showToast('Đã tắt khóa bảo mật');
+      openSecurityModal();
+      return;
+    }
+
+    const targetLen = lockRuntime.setupPinLen;
+    const newVal = (document.getElementById('sec-pin-new')?.value || '').trim();
+    const confirmVal = (document.getElementById('sec-pin-confirm')?.value || '').trim();
+
+    if (newVal.length !== targetLen || !/^\d+$/.test(newVal)) {
+      return showToast(`Passcode phải gồm đúng ${targetLen} chữ số`);
+    }
+    if (newVal !== confirmVal) {
+      return showToast('Passcode nhập lại chưa khớp');
+    }
+
+    const salt = randomHex(16);
+    const pinHash = await hashPin(newVal, salt);
+    lockConfig.enabled = true;
+    lockConfig.pinLength = targetLen;
+    lockConfig.pinSalt = salt;
+    lockConfig.pinHash = pinHash;
+    lockRuntime.unlockedOnce = true;
+    saveLockConfig();
+
+    showToast(isEnable ? 'Đã bật khóa Passcode' : 'Đã đổi Passcode thành công');
+    openSecurityModal();
+  });
+}
+
+document.addEventListener('keydown', (e) => {
+  if (!lockRuntime.isLocked) return;
+  if (e.key >= '0' && e.key <= '9') {
+    e.preventDefault();
+    pressLockDigit(e.key);
+  } else if (e.key === 'Backspace') {
+    e.preventDefault();
+    pressLockBackspace();
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!lockConfig.enabled || !lockConfig.pinHash) return;
+  if (document.visibilityState === 'hidden') {
+    if (Date.now() < lockRuntime.suspendUntil) return;
+    lockRuntime.hiddenAt = Date.now();
+    if (lockConfig.autoLockSec === 0 && !lockRuntime.isLocked) {
+      lockApp(false);
+    }
+  } else if (document.visibilityState === 'visible') {
+    const hiddenAt = lockRuntime.hiddenAt;
+    lockRuntime.hiddenAt = 0;
+    if (!hiddenAt || lockRuntime.isLocked) return;
+    if (Date.now() < lockRuntime.suspendUntil) return;
+    const elapsedSec = (Date.now() - hiddenAt) / 1000;
+    if (elapsedSec >= lockConfig.autoLockSec) {
+      lockApp(false);
+    }
+  }
+});
+
+window.addEventListener('pagehide', () => {
+  if (!lockConfig.enabled || !lockConfig.pinHash) return;
+  if (Date.now() < lockRuntime.suspendUntil) return;
+  lockRuntime.hiddenAt = Date.now();
+  if (lockConfig.autoLockSec === 0 && !lockRuntime.isLocked) {
+    lockApp(false);
+  }
+});
+
+// ============================================================================
+// 10. BOOTSTRAP
 // ============================================================================
 document.querySelectorAll('.nav-tab').forEach(btn => {
   btn.addEventListener('click', () => switchTab(btn.dataset.tab));
 });
 document.getElementById('btn-quick-add').addEventListener('click', () => openQuickAddModal('expense'));
 document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
+document.getElementById('btn-quick-lock').addEventListener('click', () => lockApp(true));
+
+loadLockConfigSync();
+syncQuickLockButton();
+if (lockConfig.enabled && lockConfig.pinHash) {
+  lockApp(false);
+} else {
+  document.documentElement.classList.remove('app-locked');
+}
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -2467,9 +3268,16 @@ if (navigator.storage && navigator.storage.persist) {
 }
 
 (async () => {
-  const loaded = await loadStateAsync();
+  const [loaded, restoredLock] = await Promise.all([
+    loadStateAsync(),
+    loadLockConfigAsync()
+  ]);
   if (!loaded) {
     seedSampleData();
+  }
+  syncQuickLockButton();
+  if (restoredLock && lockConfig.enabled && lockConfig.pinHash && !lockRuntime.unlockedOnce && !lockRuntime.isLocked) {
+    lockApp(false);
   }
   render();
 })();
