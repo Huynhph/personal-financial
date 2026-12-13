@@ -1167,27 +1167,25 @@ function renderCategoryReportTable(rows, kind, emptyMsg) {
     <table class="report-table">
       <thead>
         <tr>
-          <th>Danh mục</th>
-          <th style="text-align:center;">Lần</th>
-          <th style="text-align:right;">Tỷ trọng</th>
-          <th style="text-align:right;">Số tiền</th>
+          <th class="col-cat">Danh mục</th>
+          <th class="col-pct">%</th>
+          <th class="col-amt">Số tiền</th>
         </tr>
       </thead>
       <tbody>
         ${rows.map(row => `
           <tr onclick="openCategoryDrill('${row.cat.id}', '${kind}')">
-            <td>
-              <div style="display:flex;align-items:center;gap:8px;">
+            <td class="col-cat">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;">
                 <span class="emoji-badge" style="width:28px;height:28px;font-size:14px;background:${row.cat.bg}">${row.cat.icon}</span>
-                <div style="min-width:0;">
+                <div style="min-width:0;flex:1;">
                   <div class="truncate" style="font-weight:600;color:var(--text);">${escapeHtml(row.cat.name)}</div>
                   <div class="bar-track"><div class="bar-fill" style="width:${row.pct.toFixed(1)}%;background:${row.cat.color};"></div></div>
                 </div>
               </div>
             </td>
-            <td class="tabular-nums" style="text-align:center;color:var(--muted);">${row.count}</td>
-            <td class="tabular-nums" style="text-align:right;color:var(--text-2);font-weight:600;">${row.pct.toFixed(1)}%</td>
-            <td class="tabular-nums ${kind === 'income' ? 'text-emerald' : ''}" style="text-align:right;font-weight:700;">${formatVND(row.amount)}</td>
+            <td class="col-pct tabular-nums">${row.pct.toFixed(1)}%</td>
+            <td class="col-amt tabular-nums ${kind === 'income' ? 'text-emerald' : ''}">${formatVND(row.amount)}</td>
           </tr>
         `).join('')}
       </tbody>
