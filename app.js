@@ -445,8 +445,9 @@ function renderBarChartSVG(buckets) {
     const x = cx - barW / 2;
     const y = padT + plotH - bh;
     const rh = Math.max(bh, b.value > 0 ? 4 : 0);
+    const delay = Math.min(i * 22, 160);
     return `
-      <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${rh.toFixed(1)}" rx="7" fill="url(#glassBarGrad)"/>
+      <rect class="bar-grow" style="animation-delay:${delay}ms" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${rh.toFixed(1)}" rx="7" fill="url(#glassBarGrad)"/>
       ${b.value > 0 && buckets.length <= 7 ? `<text x="${cx.toFixed(1)}" y="${Math.max(10, y - 5).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--text-2)">${formatShortVND(b.value)}</text>` : ''}
       <text x="${cx.toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="9" font-weight="600" fill="var(--muted)">${b.label}</text>
     `;
@@ -504,20 +505,40 @@ function showToast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.classList.remove('hidden');
+  el.style.animation = 'none';
+  void el.offsetWidth;
+  el.style.animation = '';
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
 }
 
+let modalCloseTimer = null;
 function openModal(html) {
+  clearTimeout(modalCloseTimer);
   const root = document.getElementById('modal-root');
   const card = document.getElementById('modal-card');
+  const wasOpen = !root.classList.contains('hidden') && !root.classList.contains('closing');
+  root.classList.remove('closing', 'hidden');
   card.innerHTML = html;
-  root.classList.remove('hidden');
+  if (wasOpen) {
+    card.classList.remove('modal-swap');
+    void card.offsetWidth;
+    card.classList.add('modal-swap');
+  }
 }
 
 function closeModal() {
-  document.getElementById('modal-root').classList.add('hidden');
-  document.getElementById('modal-card').innerHTML = '';
+  const root = document.getElementById('modal-root');
+  if (root.classList.contains('hidden')) return;
+  root.classList.add('closing');
+  clearTimeout(modalCloseTimer);
+  modalCloseTimer = setTimeout(() => {
+    root.classList.add('hidden');
+    root.classList.remove('closing');
+    const card = document.getElementById('modal-card');
+    card.classList.remove('modal-swap');
+    card.innerHTML = '';
+  }, 165);
 }
 
 document.getElementById('modal-root').addEventListener('click', (e) => {
@@ -527,10 +548,13 @@ document.getElementById('modal-root').addEventListener('click', (e) => {
 // ============================================================================
 // 6. VIEWS
 // ============================================================================
+let lastRenderedTab = null;
 function render() {
   const main = document.getElementById('main-content');
   const titleEl = document.getElementById('header-title');
   const subtitleEl = document.getElementById('header-subtitle');
+  const tabChanged = lastRenderedTab !== state.activeTab;
+  lastRenderedTab = state.activeTab;
 
   document.querySelectorAll('.nav-tab').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
@@ -539,23 +563,27 @@ function render() {
   const dueCount = getDueRecurringItems().length;
   document.getElementById('recurring-badge').classList.toggle('hidden', dueCount === 0);
 
+  let html = '';
   if (state.activeTab === 'home') {
-    subtitleEl.textContent = 'Ví Túi Tiền';
+    subtitleEl.textContent = 'Tài Chính Cá Nhân';
     titleEl.textContent = 'Tổng quan';
-    main.innerHTML = renderHomeView();
+    html = renderHomeView();
   } else if (state.activeTab === 'reports') {
     subtitleEl.textContent = 'Báo cáo & Biểu đồ';
     titleEl.textContent = 'Thống kê chi tiêu';
-    main.innerHTML = renderReportsView();
+    html = renderReportsView();
   } else if (state.activeTab === 'recurring') {
     subtitleEl.textContent = 'Tự động hàng tháng';
     titleEl.textContent = 'Chi phí định kỳ';
-    main.innerHTML = renderRecurringView();
+    html = renderRecurringView();
   } else if (state.activeTab === 'pockets') {
     subtitleEl.textContent = 'Phân bổ ngân quỹ';
     titleEl.textContent = 'Các túi tiền';
-    main.innerHTML = renderPocketsView();
+    html = renderPocketsView();
   }
+
+  main.innerHTML = `<div class="${tabChanged ? 'view-enter' : ''}">${html}</div>`;
+  if (tabChanged) main.scrollTop = 0;
 }
 
 function renderHomeView() {
@@ -1749,9 +1777,9 @@ function exportBackupJSON() {
   const payload = JSON.stringify(getPersistPayload(), null, 2);
   shareOrDownloadFile(
     payload,
-    `vi-tui-tien-backup-${todayISO()}.json`,
+    `tai-chinh-ca-nhan-backup-${todayISO()}.json`,
     'application/json',
-    'Sao lưu Ví Túi Tiền',
+    'Sao lưu Tài Chính Cá Nhân',
     'Đã tải file sao lưu JSON'
   );
 }
@@ -1770,7 +1798,7 @@ document.getElementById('json-import-input').addEventListener('change', (e) => {
     try {
       const parsed = JSON.parse(String(reader.result || '{}'));
       if (!Array.isArray(parsed.pockets) || parsed.pockets.length === 0) {
-        return showToast('File JSON không đúng định dạng Ví Túi Tiền');
+        return showToast('File JSON không đúng định dạng Tài Chính Cá Nhân');
       }
       hydrateFromObject(parsed);
       state.selectedPocketFilter = 'all';
@@ -1799,9 +1827,9 @@ function exportCSV() {
 
   shareOrDownloadFile(
     '\uFEFF' + header + rows,
-    `chi-tieu-${todayISO()}.csv`,
+    `tai-chinh-ca-nhan-${todayISO()}.csv`,
     'text/csv',
-    'Bảng chi tiêu Ví Túi Tiền (CSV)',
+    'Bảng dữ liệu Tài Chính Cá Nhân (CSV)',
     'Đã xuất file CSV'
   );
 }
