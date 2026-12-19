@@ -1634,6 +1634,7 @@ function captureTxDraft() {
   const typeEl = document.getElementById('tx-type');
   if (!typeEl) return null;
   return {
+    editTxId: document.getElementById('tx-edit-id')?.value || '',
     type: typeEl.value || 'expense',
     amount: document.getElementById('tx-amount')?.value || '',
     pocketId: document.getElementById('tx-pocket')?.value || '',
@@ -1655,8 +1656,28 @@ function openCategoryManagerFromTx(kind = 'expense') {
   openCategoryManagerModal('tx', kind);
 }
 
-function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draft = null) {
-  const activeType = draft ? draft.type : defaultType;
+function openEditTransaction(txId) {
+  const tx = state.transactions.find(t => t.id === txId);
+  if (!tx) return;
+  const draft = {
+    editTxId: tx.id,
+    type: tx.type || 'expense',
+    amount: String(tx.amount),
+    pocketId: tx.pocketId || '',
+    toPocketId: tx.toPocketId || '',
+    expenseCategoryId: tx.type === 'expense' ? tx.categoryId : '',
+    incomeCategoryId: tx.type === 'income' ? tx.categoryId : '',
+    date: tx.date || todayISO(),
+    note: tx.note || ''
+  };
+  openQuickAddModal(tx.type, tx.pocketId, draft, tx.id);
+}
+
+function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draft = null, editTxId = null) {
+  const resolvedEditId = editTxId || (draft && draft.editTxId) || '';
+  const editingTx = resolvedEditId ? state.transactions.find(t => t.id === resolvedEditId) : null;
+  const isEditing = Boolean(editingTx);
+  const activeType = draft ? draft.type : (editingTx ? editingTx.type : defaultType);
   const pocketId = (draft && draft.pocketId) || defaultPocketId || (state.pockets[0] ? state.pockets[0].id : '');
   const otherPocket = state.pockets.find(p => p.id !== pocketId);
   const otherPocketId = (draft && draft.toPocketId) || (otherPocket ? otherPocket.id : pocketId);
@@ -1676,10 +1697,11 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draf
 
   openModal(`
     <div class="modal-head">
-      <h3 class="modal-title">Ghi giao dịch mới</h3>
+      <h3 class="modal-title">${isEditing ? 'Sửa giao dịch' : 'Ghi giao dịch mới'}</h3>
       <button type="button" class="close-btn" onclick="closeModal()">×</button>
     </div>
     <form id="tx-form" novalidate>
+      <input type="hidden" id="tx-edit-id" value="${isEditing ? escapeHtml(editingTx.id) : ''}" />
       <div class="type-switch">
         <button type="button" data-tx-type="expense" class="tx-type-btn">Chi tiêu</button>
         <button type="button" data-tx-type="income" class="tx-type-btn">Thu Nhập</button>
@@ -1759,7 +1781,8 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draf
         </div>
       </div>
 
-      <button type="submit" class="btn-primary">Lưu giao dịch</button>
+      <button type="submit" class="btn-primary">${isEditing ? 'Cập nhật giao dịch' : 'Lưu giao dịch'}</button>
+      ${isEditing ? `<button type="button" class="btn-danger" onclick="deleteTransaction('${escapeHtml(editingTx.id)}')">Xóa giao dịch này</button>` : ''}
     </form>
   `);
 
@@ -1798,20 +1821,30 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draf
       ? expCatId
       : (type === 'income' ? incCatId : (state.categories[state.categories.length - 1]?.id || 'other'));
 
-    state.transactions.unshift({
-      id: uid('tx'),
-      type,
-      amount: parsed.value,
-      pocketId: pkId,
-      toPocketId: type === 'transfer' ? toPkId : null,
-      categoryId: chosenCat,
-      date,
-      note
-    });
+    if (isEditing && editingTx) {
+      editingTx.type = type;
+      editingTx.amount = parsed.value;
+      editingTx.pocketId = pkId;
+      editingTx.toPocketId = type === 'transfer' ? toPkId : null;
+      editingTx.categoryId = chosenCat;
+      editingTx.date = date;
+      editingTx.note = note;
+    } else {
+      state.transactions.unshift({
+        id: uid('tx'),
+        type,
+        amount: parsed.value,
+        pocketId: pkId,
+        toPocketId: type === 'transfer' ? toPkId : null,
+        categoryId: chosenCat,
+        date,
+        note
+      });
+    }
     pendingTxDraft = null;
     saveState();
     closeModal();
-    showToast('Đã lưu giao dịch');
+    showToast(isEditing ? 'Đã cập nhật giao dịch' : 'Đã lưu giao dịch');
     render();
   });
 }
@@ -1873,6 +1906,7 @@ function openTransactionDetail(txId) {
       <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--divider);"><span style="color:var(--muted);">Túi tiền</span><strong>${escapeHtml(getPocketName(tx.pocketId))}${tx.toPocketId ? ` → ${escapeHtml(getPocketName(tx.toPocketId))}` : ''}</strong></div>
       <div style="display:flex;justify-content:space-between;padding:9px 0;"><span style="color:var(--muted);">Ghi chú</span><strong>${escapeHtml(tx.note || '—')}</strong></div>
     </div>
+    <button type="button" class="btn-primary" style="margin-top:14px;" onclick="openEditTransaction('${tx.id}')">Sửa giao dịch</button>
     <button type="button" class="btn-danger" onclick="deleteTransaction('${tx.id}')">Xóa giao dịch này</button>
   `);
 }
@@ -1906,7 +1940,7 @@ function openCategoryDrill(catId, kind = 'expense') {
     </div>
     <div>
       ${txs.map(t => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--divider);">
+        <div class="drill-row" onclick="openTransactionDetail('${t.id}')">
           <div>
             <p style="margin:0;font-size:12px;font-weight:600;color:var(--text);">${escapeHtml(t.note || cat.name)}</p>
             <p style="margin:2px 0 0;font-size:11px;color:var(--light);">${formatDateVN(t.date)} • ${escapeHtml(getPocketName(t.pocketId))}</p>
@@ -1985,7 +2019,7 @@ function returnToPendingTx(selectedCatId = null, kind = null) {
     }
   }
   pendingTxDraft = null;
-  openQuickAddModal(draft.type || 'expense', draft.pocketId || null, draft);
+  openQuickAddModal(draft.type || 'expense', draft.pocketId || null, draft, draft.editTxId || null);
 }
 
 function openCategoryModal(catId = null, returnContext = 'manager', kind = 'expense') {

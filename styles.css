@@ -1941,3 +1941,18 @@ html.app-locked body {
     transition-duration: 0.01ms !important;
   }
 }
+
+.drill-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 6px;
+  margin: 0 -6px;
+  border-radius: 10px;
+  border-bottom: 1px solid var(--divider);
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+.drill-row:active {
+  background: var(--surface-hover);
+}
