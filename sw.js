@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tai-chinh-v14';
+const CACHE_NAME = 'tai-chinh-v15';
 const CORE_ASSETS = [
   '/',
   '/index.html',
