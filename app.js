@@ -7,6 +7,311 @@ const IDB_RECORD_KEY = 'main';
 const LOCK_STORAGE_KEY = 'vi_tui_tien_lock_v1';
 const IDB_LOCK_KEY = 'lock_config';
 
+const LANG_STORAGE_KEY = 'vi_tui_tien_lang_v1';
+let currentLang = 'vi';
+
+try {
+  const savedLang = localStorage.getItem(LANG_STORAGE_KEY);
+  if (savedLang === 'en' || savedLang === 'vi') currentLang = savedLang;
+} catch (e) {}
+
+const EN_EXACT = {
+  // Navigation & headers
+  'Tài Chính Cá Nhân': 'Personal Finance',
+  'Tổng quan': 'Overview',
+  'Thống kê': 'Reports',
+  'Định kỳ': 'Recurring',
+  'Túi tiền': 'Pockets',
+  'Báo cáo & Biểu đồ': 'Charts & Insights',
+  'Thống kê chi tiêu': 'Spending Reports',
+  'Tự động hàng tháng': 'Monthly Automation',
+  'Chi phí định kỳ': 'Recurring Bills',
+  'Phân bổ ngân quỹ': 'Budget Allocation',
+  'Các túi tiền': 'Your Pockets',
+  'Khóa ứng dụng': 'Lock app',
+  'Cài đặt và Sao lưu': 'Settings & Backup',
+  'Điều hướng chính': 'Main navigation',
+  'Ghi giao dịch mới': 'New transaction',
+  'Sửa giao dịch': 'Edit transaction',
+  'Chi tiết giao dịch': 'Transaction details',
+  'Cài đặt & Dữ liệu': 'Settings & Data',
+  'Khóa bảo mật': 'App Lock',
+  'Đổi ngôn ngữ': 'Language',
+
+  // Home & hero
+  'Tổng số dư các túi': 'Total pocket balance',
+  'Chọn túi': 'Scope',
+  'Chuyển': 'Transfer',
+  'Chi hôm nay': 'Spent today',
+  'Chi tháng này': 'Spent this month',
+  'Túi tiền của bạn': 'Your pockets',
+  'Xem tất cả': 'View all',
+  'Quản lý túi': 'Manage',
+  'Ngoài tổng': 'Excluded',
+  'Giao dịch gần đây': 'Recent transactions',
+  'Xem báo cáo': 'View reports',
+  'Chưa có giao dịch nào trong túi này.': 'No transactions in this pocket yet.',
+  'Ghi ngay': 'Log now',
+  'Hôm nay': 'Today',
+  'Hôm qua': 'Yesterday',
+  'Không rõ': 'Unknown',
+  'Chuyển giữa các túi': 'Pocket transfer',
+  'Chi': 'Spent',
+
+  // Reports & charts
+  'Ngày': 'Day',
+  'Tuần': 'Week',
+  'Tháng': 'Month',
+  'Quý': 'Quarter',
+  'Năm': 'Year',
+  'Tổng chi tiêu': 'Total Expenses',
+  'Tổng Thu Nhập': 'Total Income',
+  'Xu hướng chi tiêu': 'Expense Trend',
+  'Xu hướng Thu Nhập': 'Income Trend',
+  'Xu hướng Tiết kiệm': 'Saving Trend',
+  'Tỷ trọng theo danh mục': 'Spending Breakdown',
+  'Bảng report chi tiêu theo danh mục': 'Expense Report by Category',
+  'Bảng report Thu Nhập theo danh mục': 'Income Report by Category',
+  'Chạm dòng xem chi tiết': 'Tap a row for details',
+  'Quản lý': 'Manage',
+  'Danh mục': 'Category',
+  'Số tiền': 'Amount',
+  'Chi tiêu theo từng túi tiền': 'Spending by Pocket',
+  'Chưa có dữ liệu chi tiêu': 'No expense data yet',
+  'Chưa có Thu Nhập trong kỳ này': 'No income in this period',
+  'Chưa có dữ liệu tiết kiệm trong kỳ này': 'No saving data in this period',
+  'Không có khoản chi nào trong kỳ này.': 'No expenses in this period.',
+  'Không có khoản Thu Nhập nào trong kỳ này.': 'No income in this period.',
+  'Tổng chi': 'Total',
+
+  // Recurring
+  'Chưa có khoản chi định kỳ hàng tháng nào.': 'No monthly recurring bills yet.',
+  '+ Tạo khoản định kỳ': '+ Add recurring bill',
+  'Chưa gán túi': 'Unassigned pocket',
+  'Đã ghi tháng này': 'Logged this month',
+  'Chờ ghi tháng này': 'Pending this month',
+  'Đang bật': 'Active',
+  'Đã tắt': 'Paused',
+  'Sửa': 'Edit',
+  'Xóa': 'Delete',
+  'Ghi vào túi ngay': 'Log now',
+  'Tổng định kỳ mỗi tháng (đang bật)': 'Active monthly total',
+  '+ Thêm mới': '+ Add new',
+  'Sửa khoản định kỳ': 'Edit recurring bill',
+  'Thêm chi phí định kỳ': 'Add recurring bill',
+  'Tên khoản chi': 'Bill name',
+  'VD: Tiền nhà, Học phí bé, iCloud...': 'e.g. Rent, Tuition, iCloud...',
+  'Số tiền hàng tháng (VNĐ)': 'Monthly amount (VND)',
+  'Ngày ghi (1–28)': 'Billing day (1–28)',
+  'Cập nhật': 'Update',
+  'Lưu khoản định kỳ': 'Save bill',
+  'Xóa khoản định kỳ này': 'Delete this bill',
+  'Vui lòng nhập tên khoản chi': 'Please enter a bill name',
+  'Ngày ghi hàng tháng từ 1 đến 28': 'Billing day must be between 1 and 28',
+  'Đã cập nhật khoản định kỳ': 'Recurring bill updated',
+  'Đã thêm khoản định kỳ': 'Recurring bill added',
+  'Đã xóa khoản định kỳ': 'Recurring bill deleted',
+
+  // Pockets
+  '+ Thu Nhập': '+ Income',
+  '- Ghi chi': '- Expense',
+  'Chỉnh sửa': 'Edit',
+  '+ Tạo túi': '+ New pocket',
+  '⇄ Chuyển tiền giữa các túi': '⇄ Transfer between pockets',
+  'Chỉnh sửa túi tiền': 'Edit pocket',
+  'Tạo túi tiền mới': 'New pocket',
+  'Tên túi tiền': 'Pocket name',
+  'VD: Tiền du lịch, Quỹ khẩn cấp...': 'e.g. Travel, Emergency fund...',
+  'Số dư ban đầu (VNĐ)': 'Initial balance (VND)',
+  'Biểu tượng': 'Icon',
+  'Hoặc nhập emoji bất kỳ từ bàn phím': 'Or type any emoji from keyboard',
+  'Màu sắc': 'Color',
+  'Lưu thay đổi': 'Save changes',
+  'Tạo túi tiền': 'Create pocket',
+  'Xóa túi này': 'Delete pocket',
+  'Vui lòng nhập tên túi tiền': 'Please enter a pocket name',
+  'Số dư ban đầu không hợp lệ': 'Invalid initial balance',
+  'Đã cập nhật túi tiền': 'Pocket updated',
+  'Đã tạo túi tiền mới': 'Pocket created',
+  'Cần giữ lại ít nhất 1 túi tiền': 'Keep at least 1 pocket',
+  'Đã xóa túi tiền': 'Pocket deleted',
+
+  // Balance scope
+  'Tùy chỉnh tổng số dư': 'Customize total balance',
+  'Chọn các túi tiền muốn cộng vào số dư chính': 'Choose which pockets count toward main balance',
+  'Chọn tất cả': 'Select all',
+  'Lưu tùy chỉnh': 'Save selection',
+  'Đang tính tổng tất cả túi tiền': 'Including all pockets in total',
+
+  // Transaction form & amount box
+  'Chi tiêu': 'Expense',
+  'Thu Nhập': 'Income',
+  'Chuyển túi': 'Transfer',
+  'Số tiền (VNĐ)': 'Amount (VND)',
+  '0 hoặc 45000×2': '0 or 45000×2',
+  '0 hoặc 500000×2': '0 or 500000×2',
+  'Trừ từ túi': 'From pocket',
+  'Từ túi': 'From pocket',
+  'Đến túi': 'To pocket',
+  'Thu nhập vào túi': 'To pocket',
+  'Danh mục chi tiêu': 'Expense category',
+  'Danh mục Thu Nhập': 'Income category',
+  'Thêm': 'Add',
+  'Ghi chú': 'Note',
+  'VD: Ăn trưa, Lương...': 'e.g. Lunch, Salary...',
+  'Lưu giao dịch': 'Save transaction',
+  'Cập nhật giao dịch': 'Update transaction',
+  'Xóa giao dịch này': 'Delete transaction',
+  'Đã lưu giao dịch': 'Transaction saved',
+  'Đã cập nhật giao dịch': 'Transaction updated',
+  'Đã xóa giao dịch': 'Transaction deleted',
+  'Hãy chọn 2 túi khác nhau': 'Choose 2 different pockets',
+  'Vui lòng nhập số tiền hợp lệ': 'Please enter a valid amount',
+  'Số tiền phải lớn hơn 0': 'Amount must be greater than 0',
+  'Chỉ được nhập số và phép tính': 'Only numbers and math operators allowed',
+  'Số không hợp lệ': 'Invalid number',
+  'Ký tự không hợp lệ': 'Invalid character',
+  'Không thể chia cho 0': 'Cannot divide by zero',
+  'Công thức chưa hoàn chỉnh': 'Incomplete formula',
+  'Số tiền quá lớn': 'Amount is too large',
+  'Công thức': 'Formula',
+  'Nhập số hoặc công thức (+ − × ÷)': 'Enter number or formula (+ − × ÷)',
+  'Nhập số hoặc công thức (VD: 45000×2+15000)': 'Enter number or formula (e.g. 45000×2+15000)',
+
+  // Category manager
+  'Quản lý danh mục': 'Manage categories',
+  'Chưa có giao dịch': 'No transactions',
+  'Quay lại ghi giao dịch': 'Back to transaction',
+  'Thêm danh mục': 'Add category',
+  'Thêm danh mục Chi tiêu': 'Add Expense Category',
+  'Thêm danh mục Thu Nhập': 'Add Income Category',
+  'Sửa danh mục Chi tiêu': 'Edit Expense Category',
+  'Sửa danh mục Thu Nhập': 'Edit Income Category',
+  'Tên danh mục': 'Category name',
+  'Màu sắc hiển thị': 'Color',
+  'Xóa danh mục này': 'Delete category',
+  'Xóa danh mục': 'Delete category',
+  'Chuyển dữ liệu sang danh mục': 'Move records to',
+  'Chuyển dữ liệu & Xóa': 'Move & Delete',
+  'Hủy': 'Cancel',
+  'Vui lòng nhập tên danh mục': 'Please enter a category name',
+  'Cần giữ lại ít nhất 1 danh mục': 'Keep at least 1 category',
+  'Đã xóa danh mục': 'Category deleted',
+  'VD: Lương chính, Freelance, Cổ tức...': 'e.g. Salary, Freelance, Dividends...',
+  'VD: Cà phê, Thú cưng, Tiền điện...': 'e.g. Coffee, Pets, Electricity...',
+
+  // Settings & backup
+  'Khóa bảo mật (Passcode & Face ID)': 'App Lock (Passcode & Face ID)',
+  'Đang tắt': 'Off',
+  'Sao lưu toàn bộ dữ liệu (JSON)': 'Backup all data (JSON)',
+  'Khôi phục từ file sao lưu (JSON)': 'Restore from backup (JSON)',
+  'Xuất bảng chi tiêu ra CSV (Excel)': 'Export transactions to CSV',
+  'Khôi phục dữ liệu mẫu ban đầu': 'Reset sample data',
+  'Xóa toàn bộ giao dịch (bắt đầu trắng)': 'Clear all transactions',
+  'Đã chia sẻ / Lưu file thành công': 'Shared / saved successfully',
+  'Đã tải file sao lưu JSON': 'JSON backup downloaded',
+  'File JSON không đúng định dạng Tài Chính Cá Nhân': 'Invalid backup JSON file',
+  'Đã khôi phục dữ liệu thành công': 'Data restored successfully',
+  'Không thể đọc file sao lưu': 'Could not read backup file',
+  'Đã xuất file CSV': 'CSV exported',
+  'Đã khôi phục dữ liệu mẫu': 'Sample data restored',
+  'Đã xóa sạch giao dịch': 'All transactions cleared',
+
+  // Security / Passcode / Face ID
+  'Passcode & Face ID trên thiết bị': 'Passcode & Face ID on this device',
+  'Khóa Passcode': 'Passcode lock',
+  'Face ID / Touch ID': 'Face ID / Touch ID',
+  'Chưa bật': 'Off',
+  'Cần HTTPS': 'HTTPS required',
+  'Tự động khóa khi rời app': 'Auto-lock when leaving app',
+  'Tự động khóa sau khi chuyển ứng dụng': 'Auto-lock delay',
+  'Ngay lập tức': 'Immediately',
+  'Sau 1 phút': 'After 1 min',
+  'Sau 5 phút': 'After 5 min',
+  'Tắt mở khóa bằng Face ID': 'Disable Face ID unlock',
+  'Bật mở khóa bằng Face ID (Passkey)': 'Enable Face ID unlock (Passkey)',
+  'Đổi Passcode (4 hoặc 6 số)': 'Change Passcode (4 or 6 digits)',
+  'Khóa ứng dụng ngay': 'Lock app now',
+  'Tắt khóa bảo mật': 'Disable App Lock',
+  'Thiết lập Passcode': 'Set up Passcode',
+  'Đổi Passcode': 'Change Passcode',
+  'Độ dài Passcode': 'Passcode length',
+  '4 số': '4 digits',
+  '6 số': '6 digits',
+  'Passcode mới': 'New Passcode',
+  'Nhập Passcode': 'Enter Passcode',
+  'Nhập lại Passcode': 'Confirm Passcode',
+  'Lưu Passcode': 'Save Passcode',
+  'Cập nhật Passcode': 'Update Passcode',
+  'Xác nhận tắt khóa': 'Confirm disable lock',
+  'Mở bằng Face ID': 'Unlock with Face ID',
+  'Passcode nhập lại chưa khớp': 'Passcodes do not match',
+  'Passcode hiện tại không đúng': 'Current Passcode is incorrect',
+  'Đã tắt khóa bảo mật': 'App Lock disabled',
+  'Đã bật khóa Passcode': 'Passcode lock enabled',
+  'Đã đổi Passcode thành công': 'Passcode updated',
+  'Đã bật mở khóa bằng Face ID': 'Face ID unlock enabled',
+  'Đã tắt mở khóa bằng Face ID': 'Face ID unlock disabled',
+  'Đã hủy xác thực Face ID': 'Face ID canceled',
+  'Hãy thiết lập Passcode trước khi bật Face ID': 'Set up a Passcode before enabling Face ID',
+  'Face ID chỉ hoạt động trên HTTPS (sau khi deploy Vercel)': 'Face ID requires HTTPS (after deploying to Vercel)',
+  'Thiết bị này chưa bật Face ID / Touch ID': 'Face ID / Touch ID is not available on this device',
+  'Không thể kích hoạt Face ID': 'Could not enable Face ID',
+  'Không thể thiết lập Face ID trên trình duyệt này': 'Could not set up Face ID in this browser',
+  'Hãy nhập Passcode để mở khóa': 'Enter Passcode to unlock',
+  'Chạm Face ID để thử lại hoặc nhập Passcode': 'Tap Face ID to retry or enter Passcode'
+};
+
+function isEn() {
+  return currentLang === 'en';
+}
+
+function tr(viText) {
+  if (!isEn()) return viText;
+  return Object.prototype.hasOwnProperty.call(EN_EXACT, viText) ? EN_EXACT[viText] : viText;
+}
+
+function applyStaticI18n() {
+  document.documentElement.lang = currentLang;
+  document.title = tr('Tài Chính Cá Nhân');
+  const langBtn = document.getElementById('btn-lang-toggle');
+  if (langBtn) {
+    langBtn.textContent = isEn() ? 'VI' : 'EN';
+    langBtn.setAttribute('aria-label', isEn() ? 'Switch to Vietnamese' : 'Switch to English');
+  }
+  const navMap = {
+    home: tr('Tổng quan'),
+    reports: tr('Thống kê'),
+    recurring: tr('Định kỳ'),
+    pockets: tr('Túi tiền')
+  };
+  document.querySelectorAll('[data-nav-label]').forEach(el => {
+    const key = el.getAttribute('data-nav-label');
+    if (navMap[key]) el.textContent = navMap[key];
+  });
+  const lockBtn = document.getElementById('btn-quick-lock');
+  if (lockBtn) lockBtn.setAttribute('aria-label', tr('Khóa ứng dụng'));
+  const settingsBtn = document.getElementById('btn-open-settings');
+  if (settingsBtn) settingsBtn.setAttribute('aria-label', tr('Cài đặt và Sao lưu'));
+  const addBtn = document.getElementById('btn-quick-add');
+  if (addBtn) addBtn.setAttribute('aria-label', tr('Ghi giao dịch mới'));
+}
+
+function setLanguage(lang, reopenSettings = false) {
+  const next = lang === 'en' ? 'en' : 'vi';
+  currentLang = next;
+  try { localStorage.setItem(LANG_STORAGE_KEY, next); } catch (e) {}
+  applyStaticI18n();
+  if (lockRuntime && lockRuntime.isLocked) renderLockScreen();
+  render();
+  if (reopenSettings) openSettingsModal();
+  showToast(next === 'en' ? 'Switched to English' : 'Đã chuyển sang Tiếng Việt');
+}
+
+function toggleLanguage() {
+  setLanguage(isEn() ? 'vi' : 'en', false);
+}
+
 const DEFAULT_CATEGORIES = [
   { id: 'food', name: 'Ăn uống', icon: '🍔', color: '#F97316', bg: '#FFF7ED' },
   { id: 'housing', name: 'Nhà cửa & Hóa đơn', icon: '🏠', color: '#3B82F6', bg: '#EFF6FF' },
@@ -253,7 +558,7 @@ function formatShortVND(amount) {
   const num = Math.abs(Number(amount) || 0);
   if (num >= 1000000) {
     const v = num / 1000000;
-    return (num % 1000000 === 0 ? v.toFixed(0) : v.toFixed(1)).replace('.', ',') + 'tr';
+    return isEn() ? (num % 1000000 === 0 ? v.toFixed(0) : v.toFixed(1)) + 'M' : (num % 1000000 === 0 ? v.toFixed(0) : v.toFixed(1)).replace('.', ',') + 'tr';
   }
   if (num >= 1000) return Math.round(num / 1000) + 'k';
   return String(num);
@@ -263,8 +568,8 @@ function formatDateVN(iso) {
   const d = parseISO(iso);
   const today = todayISO();
   const yesterday = toLocalISO(new Date(Date.now() - 86400000));
-  if (iso === today) return 'Hôm nay';
-  if (iso === yesterday) return 'Hôm qua';
+  if (iso === today) return tr('Hôm nay');
+  if (iso === yesterday) return tr('Hôm qua');
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 }
 
@@ -325,7 +630,7 @@ function evalAmountExpression(raw) {
 
   if (!cleaned) return { ok: false, empty: true, error: '' };
   if (/[^0-9+\-*/().,]/.test(cleaned)) {
-    return { ok: false, error: 'Chỉ được nhập số và phép tính' };
+    return { ok: false, error: tr('Chỉ được nhập số và phép tính') };
   }
 
   const tokens = [];
@@ -336,14 +641,14 @@ function evalAmountExpression(raw) {
       let j = i;
       while (j < cleaned.length && /[0-9.,]/.test(cleaned[j])) j++;
       const num = parseAmountNumberToken(cleaned.slice(i, j));
-      if (!Number.isFinite(num)) return { ok: false, error: 'Số không hợp lệ' };
+      if (!Number.isFinite(num)) return { ok: false, error: tr('Số không hợp lệ') };
       tokens.push({ type: 'num', val: num });
       i = j;
     } else if ('+-*/()'.includes(ch)) {
       tokens.push({ type: 'op', val: ch });
       i++;
     } else {
-      return { ok: false, error: 'Ký tự không hợp lệ' };
+      return { ok: false, error: tr('Ký tự không hợp lệ') };
     }
   }
 
@@ -410,12 +715,12 @@ function evalAmountExpression(raw) {
   }
 
   const result = parseExpr();
-  if (divZero) return { ok: false, error: 'Không thể chia cho 0' };
+  if (divZero) return { ok: false, error: tr('Không thể chia cho 0') };
   if (result === null || pos !== tokens.length || !Number.isFinite(result)) {
-    return { ok: false, error: 'Công thức chưa hoàn chỉnh' };
+    return { ok: false, error: tr('Công thức chưa hoàn chỉnh') };
   }
   if (Math.abs(result) > 1e13) {
-    return { ok: false, error: 'Số tiền quá lớn' };
+    return { ok: false, error: tr('Số tiền quá lớn') };
   }
   const isFormula = /[+\-*/()]/.test(cleaned.slice(1)) || cleaned.startsWith('(');
   return { ok: true, value: Math.round(result), isFormula };
@@ -432,8 +737,8 @@ function updateAmountPreview(inputId, allowNegative = false) {
   if (res.empty) {
     preview.classList.add('muted');
     preview.textContent = allowNegative
-      ? 'Nhập số hoặc công thức (+ − × ÷)'
-      : 'Nhập số hoặc công thức (VD: 45000×2+15000)';
+      ? tr('Nhập số hoặc công thức (+ − × ÷)')
+      : tr('Nhập số hoặc công thức (VD: 45000×2+15000)');
     return;
   }
   if (!res.ok) {
@@ -443,10 +748,10 @@ function updateAmountPreview(inputId, allowNegative = false) {
   }
   if (!allowNegative && res.value <= 0) {
     preview.classList.add('error');
-    preview.textContent = 'Số tiền phải lớn hơn 0';
+    preview.textContent = tr('Số tiền phải lớn hơn 0');
     return;
   }
-  preview.innerHTML = `<span>= ${formatVND(res.value)}</span>${res.isFormula ? '<span style="font-size:10px;opacity:0.75;font-weight:600;">Công thức</span>' : ''}`;
+  preview.innerHTML = `<span>= ${formatVND(res.value)}</span>${res.isFormula ? `<span style="font-size:10px;opacity:0.75;font-weight:600;">${tr('Công thức')}</span>` : ''}`;
 }
 
 function handleAmountKeydown(e, inputId, allowNegative = false) {
@@ -492,7 +797,7 @@ function insertAmountOp(inputId, op, allowNegative = false) {
       return;
     }
     if (!allowNegative && res.value <= 0) {
-      showToast('Số tiền phải lớn hơn 0');
+      showToast(tr('Số tiền phải lớn hơn 0'));
       updateAmountPreview(inputId, allowNegative);
       return;
     }
@@ -606,7 +911,7 @@ function seedSampleData() {
 // ============================================================================
 function getPocketName(id) {
   const found = state.pockets.find(p => p.id === id);
-  return found ? found.name : 'Không rõ';
+  return found ? found.name : tr('Không rõ');
 }
 
 function getPocketBalance(pocketId) {
@@ -672,7 +977,7 @@ function applyRecurringItem(recId, silent = false) {
   rec.lastAppliedYM = curYM;
   saveState();
   if (!silent) {
-    showToast(`Đã ghi khoản "${rec.title}"`);
+    showToast(isEn() ? `Logged "${rec.title}"` : `Đã ghi khoản "${rec.title}"`);
     render();
   }
 }
@@ -682,7 +987,7 @@ function applyAllDueRecurring() {
   if (due.length === 0) return;
   due.forEach(r => applyRecurringItem(r.id, true));
   saveState();
-  showToast(`Đã tự động ghi ${due.length} khoản định kỳ tháng này`);
+  showToast(isEn() ? `Logged ${due.length} recurring bill(s) this month` : `Đã tự động ghi ${due.length} khoản định kỳ tháng này`);
   render();
 }
 
@@ -693,7 +998,7 @@ function getPeriodBounds(period, offset) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
     start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
     end = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
-    label = offset === 0 ? `Hôm nay (${d.getDate()}/${d.getMonth() + 1})` : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+    label = offset === 0 ? `${tr('Hôm nay')} (${d.getDate()}/${d.getMonth() + 1})` : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
   } else if (period === 'week') {
     const day = now.getDay();
     const diffToMon = day === 0 ? -6 : 1 - day;
@@ -704,7 +1009,7 @@ function getPeriodBounds(period, offset) {
     const target = new Date(now.getFullYear(), now.getMonth() + offset, 1);
     start = new Date(target.getFullYear(), target.getMonth(), 1);
     end = new Date(target.getFullYear(), target.getMonth() + 1, 0, 23, 59, 59);
-    label = `Tháng ${target.getMonth() + 1}/${target.getFullYear()}`;
+    label = isEn() ? `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][target.getMonth()]} ${target.getFullYear()}` : `Tháng ${target.getMonth() + 1}/${target.getFullYear()}`;
   } else if (period === 'quarter') {
     const curQ = Math.floor(now.getMonth() / 3);
     const totalQ = now.getFullYear() * 4 + curQ + offset;
@@ -712,12 +1017,12 @@ function getPeriodBounds(period, offset) {
     const qIdx = ((totalQ % 4) + 4) % 4;
     start = new Date(qYear, qIdx * 3, 1);
     end = new Date(qYear, qIdx * 3 + 3, 0, 23, 59, 59);
-    label = `Quý ${qIdx + 1}/${qYear}`;
+    label = isEn() ? `Q${qIdx + 1}/${qYear}` : `Quý ${qIdx + 1}/${qYear}`;
   } else {
     const yr = now.getFullYear() + offset;
     start = new Date(yr, 0, 1);
     end = new Date(yr, 11, 31, 23, 59, 59);
-    label = `Năm ${yr}`;
+    label = isEn() ? `Year ${yr}` : `Năm ${yr}`;
   }
   return { start, end, label };
 }
@@ -809,7 +1114,7 @@ function renderIncomeLineChartSVG(buckets) {
       <svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block;height:auto;">
         ${gridLines}
         <line x1="${padL}" y1="${baseY.toFixed(1)}" x2="${w - padR}" y2="${baseY.toFixed(1)}" stroke="var(--emerald)" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="4 4"/>
-        <text x="${(padL + plotW / 2).toFixed(1)}" y="${(padT + plotH / 2).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--light)" font-weight="600">Chưa có Thu Nhập trong kỳ này</text>
+        <text x="${(padL + plotW / 2).toFixed(1)}" y="${(padT + plotH / 2).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--light)" font-weight="600">${tr('Chưa có Thu Nhập trong kỳ này')}</text>
         ${xLabels}
       </svg>
     `;
@@ -901,7 +1206,7 @@ function renderSavingLineChartSVG(buckets) {
         <line x1="${padL}" y1="${baseY.toFixed(1)}" x2="${w - padR}" y2="${baseY.toFixed(1)}" stroke="var(--divider)" stroke-width="1"/>
         <text x="${padL - 5}" y="${(baseY + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--light)">0</text>
         <line x1="${padL}" y1="${baseY.toFixed(1)}" x2="${w - padR}" y2="${baseY.toFixed(1)}" stroke="#8B5CF6" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="4 4"/>
-        <text x="${(padL + plotW / 2).toFixed(1)}" y="${(padT + plotH / 2).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--light)" font-weight="600">Chưa có dữ liệu tiết kiệm trong kỳ này</text>
+        <text x="${(padL + plotW / 2).toFixed(1)}" y="${(padT + plotH / 2).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--light)" font-weight="600">${tr('Chưa có dữ liệu tiết kiệm trong kỳ này')}</text>
         ${xLabels}
       </svg>
     `;
@@ -995,7 +1300,7 @@ function renderSavingLineChartSVG(buckets) {
 
 function renderDonutChartSVG(catRows, totalExp) {
   if (!catRows.length || totalExp <= 0) {
-    return '<p style="text-align:center;font-size:12px;color:var(--light);padding:24px 0;">Chưa có dữ liệu chi tiêu</p>';
+    return `<p style="text-align:center;font-size:12px;color:var(--light);padding:24px 0;">${tr('Chưa có dữ liệu chi tiêu')}</p>`;
   }
   const r = 48;
   const cx = 62;
@@ -1025,7 +1330,7 @@ function renderDonutChartSVG(catRows, totalExp) {
       <svg viewBox="0 0 124 124" width="124" height="124" style="flex-shrink:0;">
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--track-bg)" stroke-width="20"/>
         ${segments}
-        <text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="9" fill="var(--muted)" font-weight="600">Tổng chi</text>
+        <text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="9" fill="var(--muted)" font-weight="600">${tr('Tổng chi')}</text>
         <text x="${cx}" y="${cy + 11}" text-anchor="middle" font-size="11.5" fill="var(--text)" font-weight="800">${formatShortVND(totalExp)}</text>
       </svg>
       <div class="donut-legend">${legend}</div>
@@ -1101,20 +1406,20 @@ function render() {
 
   let html = '';
   if (state.activeTab === 'home') {
-    subtitleEl.textContent = 'Tài Chính Cá Nhân';
-    titleEl.textContent = 'Tổng quan';
+    subtitleEl.textContent = tr('Tài Chính Cá Nhân');
+    titleEl.textContent = tr('Tổng quan');
     html = renderHomeView();
   } else if (state.activeTab === 'reports') {
-    subtitleEl.textContent = 'Báo cáo & Biểu đồ';
-    titleEl.textContent = 'Thống kê chi tiêu';
+    subtitleEl.textContent = tr('Báo cáo & Biểu đồ');
+    titleEl.textContent = tr('Thống kê chi tiêu');
     html = renderReportsView();
   } else if (state.activeTab === 'recurring') {
-    subtitleEl.textContent = 'Tự động hàng tháng';
-    titleEl.textContent = 'Chi phí định kỳ';
+    subtitleEl.textContent = tr('Tự động hàng tháng');
+    titleEl.textContent = tr('Chi phí định kỳ');
     html = renderRecurringView();
   } else if (state.activeTab === 'pockets') {
-    subtitleEl.textContent = 'Phân bổ ngân quỹ';
-    titleEl.textContent = 'Các túi tiền';
+    subtitleEl.textContent = tr('Phân bổ ngân quỹ');
+    titleEl.textContent = tr('Các túi tiền');
     html = renderPocketsView();
   }
 
@@ -1139,11 +1444,11 @@ function renderHomeView() {
       <div class="due-left">
         <span class="due-icon">🔔</span>
         <div style="min-width:0;">
-          <p class="due-title">Có ${dueItems.length} khoản định kỳ đến hạn</p>
+          <p class="due-title">${isEn() ? `${dueItems.length} recurring bill(s) due` : `Có ${dueItems.length} khoản định kỳ đến hạn`}</p>
           <p class="due-sub truncate">${dueItems.map(i => escapeHtml(i.title)).join(', ')}</p>
         </div>
       </div>
-      <button type="button" class="btn-amber" onclick="applyAllDueRecurring()">Ghi ngay</button>
+      <button type="button" class="btn-amber" onclick="applyAllDueRecurring()">${tr('Ghi ngay')}</button>
     </div>
   ` : '';
 
@@ -1156,7 +1461,7 @@ function renderHomeView() {
         <div class="pocket-mini-top">
           <span class="emoji-badge" style="background:${p.soft}">${p.icon}</span>
           ${isExcluded
-            ? '<span class="pocket-mini-excl">Ngoài tổng</span>'
+            ? `<span class="pocket-mini-excl">${tr('Ngoài tổng')}</span>`
             : `<span class="dot" style="background:${p.color}"></span>`}
         </div>
         <p class="pocket-mini-name truncate">${escapeHtml(p.name)}</p>
@@ -1171,13 +1476,13 @@ function renderHomeView() {
     .slice(0, 25);
 
   const txListHTML = filteredTx.length === 0
-    ? '<div class="ios-card" style="padding:28px;text-align:center;font-size:13px;color:var(--light);">Chưa có giao dịch nào trong túi này.</div>'
+    ? `<div class="ios-card" style="padding:28px;text-align:center;font-size:13px;color:var(--light);">${tr('Chưa có giao dịch nào trong túi này.')}</div>`
     : renderGroupedTransactions(filteredTx);
 
   return `
     <section class="hero-card">
       <div class="hero-top">
-        <span class="hero-label truncate">${isCustomScope ? `Tổng số dư (${includedIds.length}/${state.pockets.length} túi)` : 'Tổng số dư các túi'}</span>
+        <span class="hero-label truncate">${isCustomScope ? (isEn() ? `Total balance (${includedIds.length}/${state.pockets.length} pockets)` : `Tổng số dư (${includedIds.length}/${state.pockets.length} ${isEn() ? 'pockets' : 'túi'})`) : tr('Tổng số dư các túi')}</span>
         <div class="hero-actions">
           <button type="button" class="hero-chip" onclick="openBalanceScopeModal()">⚙ Chọn túi</button>
           <button type="button" class="hero-chip" onclick="openQuickAddModal('transfer')">⇄ Chuyển</button>
@@ -1185,16 +1490,16 @@ function renderHomeView() {
       </div>
       <p class="hero-balance tabular-nums">${formatVND(selectedBal)}</p>
       <button type="button" class="hero-all-total" onclick="openBalanceScopeModal()">
-        <span>Toàn bộ tài khoản (${state.pockets.length} túi):</span>
+        <span>${isEn() ? `All accounts (${state.pockets.length} pockets):` : `Toàn bộ tài khoản (${state.pockets.length} ${isEn() ? 'pockets' : 'túi'}):`}</span>
         <strong class="tabular-nums">${formatVND(totalBal)}</strong>
       </button>
       <div class="hero-stats">
         <div>
-          <p class="hero-stat-label">Chi hôm nay</p>
+          <p class="hero-stat-label">${tr('Chi hôm nay')}</p>
           <p class="hero-stat-val tabular-nums">${formatVND(todayExp)}</p>
         </div>
         <div>
-          <p class="hero-stat-label">Chi tháng này</p>
+          <p class="hero-stat-label">${tr('Chi tháng này')}</p>
           <p class="hero-stat-val tabular-nums">${formatVND(monthExpenses)}</p>
         </div>
       </div>
@@ -1204,10 +1509,10 @@ function renderHomeView() {
 
     <section>
       <div class="section-head">
-        <h2 class="section-title">Túi tiền của bạn</h2>
+        <h2 class="section-title">${tr('Túi tiền của bạn')}</h2>
         ${state.selectedPocketFilter !== 'all'
-          ? '<button type="button" class="link-btn" onclick="togglePocketFilter(\'all\')">Xem tất cả</button>'
-          : '<button type="button" class="link-btn" onclick="switchTab(\'pockets\')">Quản lý túi</button>'}
+          ? `<button type="button" class="link-btn" onclick="togglePocketFilter('all')">${tr('Xem tất cả')}</button>`
+          : `<button type="button" class="link-btn" onclick="switchTab('pockets')">${tr('Quản lý túi')}</button>`}
       </div>
       <div class="pockets-strip">${pocketsHTML}</div>
     </section>
@@ -1215,7 +1520,7 @@ function renderHomeView() {
     <section>
       <div class="section-head">
         <h2 class="section-title">Giao dịch gần đây ${state.selectedPocketFilter !== 'all' ? `<span style="font-size:12px;font-weight:500;color:var(--muted);">(${escapeHtml(getPocketName(state.selectedPocketFilter))})</span>` : ''}</h2>
-        <button type="button" class="link-btn" onclick="switchTab('reports')">Xem báo cáo</button>
+        <button type="button" class="link-btn" onclick="switchTab('reports')">${tr('Xem báo cáo')}</button>
       </div>
       ${txListHTML}
     </section>
@@ -1249,7 +1554,7 @@ function renderGroupedTransactions(txs) {
         const toPocket = state.pockets.find(p => p.id === tx.toPocketId);
         amountText = formatVND(tx.amount);
         amountClass = 'text-blue';
-        title = tx.note || 'Chuyển giữa các túi';
+        title = tx.note || tr('Chuyển giữa các túi');
         sub = `${pocket ? pocket.name : '?'} → ${toPocket ? toPocket.name : '?'}`;
         iconHtml = '<span class="emoji-badge-lg" style="background:var(--pill-blue-bg);color:var(--blue);">⇄</span>';
       } else {
@@ -1307,9 +1612,9 @@ function renderCategoryReportTable(rows, kind, emptyMsg) {
     <table class="report-table">
       <thead>
         <tr>
-          <th class="col-cat">Danh mục</th>
+          <th class="col-cat">${tr('Danh mục')}</th>
           <th class="col-pct">%</th>
-          <th class="col-amt">Số tiền</th>
+          <th class="col-amt">${tr('Số tiền')}</th>
         </tr>
       </thead>
       <tbody>
@@ -1335,11 +1640,11 @@ function renderCategoryReportTable(rows, kind, emptyMsg) {
 
 function renderReportsView() {
   const periods = [
-    { id: 'day', label: 'Ngày' },
-    { id: 'week', label: 'Tuần' },
-    { id: 'month', label: 'Tháng' },
-    { id: 'quarter', label: 'Quý' },
-    { id: 'year', label: 'Năm' }
+    { id: 'day', label: tr('Ngày') },
+    { id: 'week', label: tr('Tuần') },
+    { id: 'month', label: tr('Tháng') },
+    { id: 'quarter', label: tr('Quý') },
+    { id: 'year', label: tr('Năm') }
   ];
 
   const { start, end, label } = getPeriodBounds(state.reportPeriod, state.reportOffset);
@@ -1362,7 +1667,7 @@ function renderReportsView() {
       incomeBuckets.push({ label: dayLbl, value: incSum });
     }
   } else if (state.reportPeriod === 'week') {
-    const dayNames = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    const dayNames = isEn() ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
     for (let i = 0; i < 7; i++) {
       const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
       const iso = toLocalISO(d);
@@ -1388,7 +1693,7 @@ function renderReportsView() {
   } else if (state.reportPeriod === 'quarter') {
     for (let m = 0; m < 3; m++) {
       const mIdx = start.getMonth() + m;
-      const lbl = `Thg ${mIdx + 1}`;
+      const lbl = isEn() ? `M${mIdx + 1}` : `Thg ${mIdx + 1}`;
       const expSum = expenses.filter(t => Number(t.date.split('-')[1]) - 1 === mIdx).reduce((s, t) => s + t.amount, 0);
       const incSum = incomes.filter(t => Number(t.date.split('-')[1]) - 1 === mIdx).reduce((s, t) => s + t.amount, 0);
       buckets.push({ label: lbl, value: expSum });
@@ -1396,7 +1701,7 @@ function renderReportsView() {
     }
   } else {
     for (let m = 0; m < 12; m++) {
-      const lbl = `T${m + 1}`;
+      const lbl = isEn() ? `M${m + 1}` : `T${m + 1}`;
       const expSum = expenses.filter(t => Number(t.date.split('-')[1]) - 1 === m).reduce((s, t) => s + t.amount, 0);
       const incSum = incomes.filter(t => Number(t.date.split('-')[1]) - 1 === m).reduce((s, t) => s + t.amount, 0);
       buckets.push({ label: lbl, value: expSum });
@@ -1411,8 +1716,8 @@ function renderReportsView() {
   const catRows = buildCategoryBreakdown(expenses, 'expense', totalExp);
   const incRows = buildCategoryBreakdown(incomes, 'income', totalInc);
 
-  const categoryTableHTML = renderCategoryReportTable(catRows, 'expense', 'Không có khoản chi nào trong kỳ này.');
-  const incomeTableHTML = renderCategoryReportTable(incRows, 'income', 'Không có khoản Thu Nhập nào trong kỳ này.');
+  const categoryTableHTML = renderCategoryReportTable(catRows, 'expense', tr('Không có khoản chi nào trong kỳ này.'));
+  const incomeTableHTML = renderCategoryReportTable(incRows, 'income', tr('Không có khoản Thu Nhập nào trong kỳ này.'));
 
   const pocketExpMap = {};
   for (const tx of expenses) {
@@ -1448,20 +1753,20 @@ function renderReportsView() {
 
     <div class="kpi-grid">
       <div class="ios-card kpi-card">
-        <p class="kpi-label">Tổng chi tiêu</p>
+        <p class="kpi-label">${tr('Tổng chi tiêu')}</p>
         <p class="kpi-val text-rose tabular-nums">${formatVND(totalExp)}</p>
-        <p class="kpi-sub">${expenses.length} khoản chi</p>
+        <p class="kpi-sub">${isEn() ? `${expenses.length} expense(s)` : `${expenses.length} khoản chi`}</p>
       </div>
       <div class="ios-card kpi-card">
-        <p class="kpi-label">Tổng Thu Nhập</p>
+        <p class="kpi-label">${tr('Tổng Thu Nhập')}</p>
         <p class="kpi-val text-emerald tabular-nums">${formatVND(totalInc)}</p>
-        <p class="kpi-sub">${incomes.length} khoản thu</p>
+        <p class="kpi-sub">${isEn() ? `${incomes.length} income(s)` : `${incomes.length} khoản thu`}</p>
       </div>
     </div>
 
     <div class="ios-card card-pad">
       <div class="card-head-row">
-        <h3 class="card-title">Xu hướng chi tiêu</h3>
+        <h3 class="card-title">${tr('Xu hướng chi tiêu')}</h3>
         <span class="chart-pill pill-blue tabular-nums">${formatShortVND(totalExp)}</span>
       </div>
       ${renderBarChartSVG(buckets)}
@@ -1469,7 +1774,7 @@ function renderReportsView() {
 
     <div class="ios-card card-pad">
       <div class="card-head-row">
-        <h3 class="card-title">Xu hướng Thu Nhập</h3>
+        <h3 class="card-title">${tr('Xu hướng Thu Nhập')}</h3>
         <span class="chart-pill pill-green tabular-nums">+${formatShortVND(totalInc)}</span>
       </div>
       ${renderIncomeLineChartSVG(incomeBuckets)}
@@ -1478,8 +1783,8 @@ function renderReportsView() {
     <div class="ios-card card-pad">
       <div class="card-head-row">
         <div>
-          <h3 class="card-title">Xu hướng Tiết kiệm</h3>
-          <p class="card-sub">Số dư hiện tại (${formatShortVND(currentBalance)}) − Chi tiêu</p>
+          <h3 class="card-title">${tr('Xu hướng Tiết kiệm')}</h3>
+          <p class="card-sub">${isEn() ? `Current balance (${formatShortVND(currentBalance)}) − Expenses` : `Số dư hiện tại (${formatShortVND(currentBalance)}) − Chi tiêu`}</p>
         </div>
         <span class="chart-pill pill-violet tabular-nums">${savingNet < 0 ? '-' : ''}${formatShortVND(savingNet)}</span>
       </div>
@@ -1487,17 +1792,17 @@ function renderReportsView() {
     </div>
 
     <div class="ios-card card-pad">
-      <h3 class="card-title">Tỷ trọng theo danh mục</h3>
+      <h3 class="card-title">${tr('Tỷ trọng theo danh mục')}</h3>
       ${renderDonutChartSVG(catRows, totalExp)}
     </div>
 
     <div class="ios-card" style="overflow:hidden;margin-bottom:12px;">
       <div style="padding:12px 14px;border-bottom:1px solid var(--divider);display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <div>
-          <h3 style="margin:0;font-size:13px;font-weight:700;color:var(--text);">Bảng report chi tiêu theo danh mục</h3>
-          <span style="font-size:10px;color:var(--light);">Chạm dòng xem chi tiết</span>
+          <h3 style="margin:0;font-size:13px;font-weight:700;color:var(--text);">${tr('Bảng report chi tiêu theo danh mục')}</h3>
+          <span style="font-size:10px;color:var(--light);">${tr('Chạm dòng xem chi tiết')}</span>
         </div>
-        <button type="button" class="link-btn" onclick="openCategoryManagerModal(null, 'expense')">Quản lý</button>
+        <button type="button" class="link-btn" onclick="openCategoryManagerModal(null, 'expense')">${tr('Quản lý')}</button>
       </div>
       ${categoryTableHTML}
     </div>
@@ -1505,16 +1810,16 @@ function renderReportsView() {
     <div class="ios-card" style="overflow:hidden;margin-bottom:12px;">
       <div style="padding:12px 14px;border-bottom:1px solid var(--divider);display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <div>
-          <h3 style="margin:0;font-size:13px;font-weight:700;color:var(--text);">Bảng report Thu Nhập theo danh mục</h3>
-          <span style="font-size:10px;color:var(--light);">Chạm dòng xem chi tiết</span>
+          <h3 style="margin:0;font-size:13px;font-weight:700;color:var(--text);">${tr('Bảng report Thu Nhập theo danh mục')}</h3>
+          <span style="font-size:10px;color:var(--light);">${tr('Chạm dòng xem chi tiết')}</span>
         </div>
-        <button type="button" class="link-btn" onclick="openCategoryManagerModal(null, 'income')">Quản lý</button>
+        <button type="button" class="link-btn" onclick="openCategoryManagerModal(null, 'income')">${tr('Quản lý')}</button>
       </div>
       ${incomeTableHTML}
     </div>
 
     <div class="ios-card card-pad">
-      <h3 class="card-title">Chi tiêu theo từng túi tiền</h3>
+      <h3 class="card-title">${tr('Chi tiêu theo từng túi tiền')}</h3>
       ${pocketReportHTML}
     </div>
   `;
@@ -1528,8 +1833,8 @@ function renderRecurringView() {
 
   const listHTML = state.recurring.length === 0 ? `
     <div class="ios-card" style="padding:28px;text-align:center;">
-      <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Chưa có khoản chi định kỳ hàng tháng nào.</p>
-      <button type="button" class="btn-primary-sm" onclick="openRecurringModal()">+ Tạo khoản định kỳ</button>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">${tr('Chưa có khoản chi định kỳ hàng tháng nào.')}</p>
+      <button type="button" class="btn-primary-sm" onclick="openRecurringModal()">${tr('+ Tạo khoản định kỳ')}</button>
     </div>
   ` : state.recurring.map(r => {
     const cat = getCategoryById(r.categoryId, 'expense');
@@ -1542,20 +1847,20 @@ function renderRecurringView() {
             <span class="emoji-badge-lg" style="background:${cat.bg}">${cat.icon}</span>
             <div style="min-width:0;">
               <p class="truncate" style="margin:0;font-size:14px;font-weight:700;color:var(--text);">${escapeHtml(r.title)}</p>
-              <p style="margin:2px 0 0;font-size:11px;color:var(--muted);">Ngày ${r.dayOfMonth} hàng tháng • ${pocket ? `${pocket.icon} ${escapeHtml(pocket.name)}` : 'Chưa gán túi'}</p>
+              <p style="margin:2px 0 0;font-size:11px;color:var(--muted);">${isEn() ? `Day ${r.dayOfMonth} monthly` : `Ngày ${r.dayOfMonth} hàng tháng`} • ${pocket ? `${pocket.icon} ${escapeHtml(pocket.name)}` : tr('Chưa gán túi')}</p>
             </div>
           </div>
           <div style="text-align:right;flex-shrink:0;">
             <p class="tabular-nums" style="margin:0;font-size:14px;font-weight:700;color:var(--text);">${formatVND(r.amount)}</p>
-            <span class="status-tag ${appliedThisMonth ? 'status-done' : 'status-wait'}">${appliedThisMonth ? 'Đã ghi tháng này' : 'Chờ ghi tháng này'}</span>
+            <span class="status-tag ${appliedThisMonth ? 'status-done' : 'status-wait'}">${appliedThisMonth ? tr('Đã ghi tháng này') : tr('Chờ ghi tháng này')}</span>
           </div>
         </div>
         <div class="rec-footer">
           <div style="display:flex;gap:8px;">
-            <button type="button" class="pill-btn ${r.active ? 'pill-slate' : 'pill-blue'}" style="padding:5px 10px;font-size:11px;" onclick="toggleRecurringActive('${r.id}')">${r.active ? 'Đang bật' : 'Đã tắt'}</button>
-            <button type="button" class="pill-btn pill-slate" style="padding:5px 10px;font-size:11px;" onclick="openRecurringModal('${r.id}')">Sửa</button>
+            <button type="button" class="pill-btn ${r.active ? 'pill-slate' : 'pill-blue'}" style="padding:5px 10px;font-size:11px;" onclick="toggleRecurringActive('${r.id}')">${r.active ? tr('Đang bật') : tr('Đã tắt')}</button>
+            <button type="button" class="pill-btn pill-slate" style="padding:5px 10px;font-size:11px;" onclick="openRecurringModal('${r.id}')">${tr('Sửa')}</button>
           </div>
-          ${!appliedThisMonth && r.active ? `<button type="button" class="btn-primary-sm" style="padding:6px 11px;font-size:11px;" onclick="applyRecurringItem('${r.id}')">Ghi vào túi ngay</button>` : ''}
+          ${!appliedThisMonth && r.active ? `<button type="button" class="btn-primary-sm" style="padding:6px 11px;font-size:11px;" onclick="applyRecurringItem('${r.id}')">${tr('Ghi vào túi ngay')}</button>` : ''}
         </div>
       </div>
     `;
@@ -1564,12 +1869,12 @@ function renderRecurringView() {
   return `
     <div class="ios-card card-pad" style="display:flex;justify-content:space-between;align-items:center;">
       <div>
-        <p style="margin:0;font-size:11px;color:var(--light);font-weight:600;">Tổng định kỳ mỗi tháng (đang bật)</p>
+        <p style="margin:0;font-size:11px;color:var(--light);font-weight:600;">${tr('Tổng định kỳ mỗi tháng (đang bật)')}</p>
         <p class="tabular-nums" style="margin:4px 0 0;font-size:20px;font-weight:800;color:var(--text);">${formatVND(activeTotal)}</p>
       </div>
-      <button type="button" class="btn-primary-sm" onclick="openRecurringModal()">+ Thêm mới</button>
+      <button type="button" class="btn-primary-sm" onclick="openRecurringModal()">${tr('+ Thêm mới')}</button>
     </div>
-    ${dueCount > 0 ? `<button type="button" class="btn-amber" style="width:100%;padding:11px;border-radius:16px;margin-bottom:12px;" onclick="applyAllDueRecurring()">Ghi nhận ${dueCount} khoản đến hạn tháng này</button>` : ''}
+    ${dueCount > 0 ? `<button type="button" class="btn-amber" style="width:100%;padding:11px;border-radius:16px;margin-bottom:12px;" onclick="applyAllDueRecurring()">${isEn() ? `Log ${dueCount} due bill(s) this month` : `Ghi nhận ${dueCount} khoản đến hạn tháng này`}</button>` : ''}
     <div>${listHTML}</div>
   `;
 }
@@ -1586,16 +1891,16 @@ function renderPocketsView() {
             <span class="emoji-badge-lg" style="background:${p.soft}">${p.icon}</span>
             <div>
               <h3 style="margin:0;font-size:14px;font-weight:700;color:var(--text);">${escapeHtml(p.name)}</h3>
-              <p style="margin:2px 0 0;font-size:11px;color:var(--light);">Chiếm ${pct.toFixed(1)}% tổng quỹ</p>
+              <p style="margin:2px 0 0;font-size:11px;color:var(--light);">${isEn() ? `${pct.toFixed(1)}% of total` : `Chiếm ${pct.toFixed(1)}% tổng quỹ`}</p>
             </div>
           </div>
           <p class="tabular-nums ${bal < 0 ? 'text-rose' : ''}" style="margin:0;font-size:15px;font-weight:800;">${formatVND(bal)}</p>
         </div>
         <div class="bar-track" style="width:100%;height:6px;"><div class="bar-fill" style="width:${Math.min(100, pct)}%;background:${p.color};"></div></div>
         <div class="pocket-actions">
-          <button type="button" class="pill-btn pill-green" onclick="openQuickAddModal('income', '${p.id}')">+ Thu Nhập</button>
-          <button type="button" class="pill-btn pill-rose" onclick="openQuickAddModal('expense', '${p.id}')">- Ghi chi</button>
-          <button type="button" class="pill-btn pill-slate" onclick="openPocketModal('${p.id}')">Chỉnh sửa</button>
+          <button type="button" class="pill-btn pill-green" onclick="openQuickAddModal('income', '${p.id}')">${tr('+ Thu Nhập')}</button>
+          <button type="button" class="pill-btn pill-rose" onclick="openQuickAddModal('expense', '${p.id}')">${tr('- Ghi chi')}</button>
+          <button type="button" class="pill-btn pill-slate" onclick="openPocketModal('${p.id}')">${tr('Chỉnh sửa')}</button>
         </div>
       </div>
     `;
@@ -1604,12 +1909,12 @@ function renderPocketsView() {
   return `
     <div class="ios-card card-pad" style="display:flex;justify-content:space-between;align-items:center;">
       <div>
-        <p style="margin:0;font-size:11px;color:var(--light);font-weight:600;">Tổng tiền đang phân bổ (${state.pockets.length} túi)</p>
+        <p style="margin:0;font-size:11px;color:var(--light);font-weight:600;">${isEn() ? `Total allocated (${state.pockets.length} pockets)` : `Tổng tiền đang phân bổ (${state.pockets.length} ${isEn() ? 'pockets' : 'túi'})`}</p>
         <p class="tabular-nums" style="margin:4px 0 0;font-size:20px;font-weight:800;color:var(--text);">${formatVND(totalBal)}</p>
       </div>
-      <button type="button" class="btn-primary-sm" onclick="openPocketModal()">+ Tạo túi</button>
+      <button type="button" class="btn-primary-sm" onclick="openPocketModal()">${tr('+ Tạo túi')}</button>
     </div>
-    <button type="button" class="btn-soft-blue" onclick="openQuickAddModal('transfer')">⇄ Chuyển tiền giữa các túi</button>
+    <button type="button" class="btn-soft-blue" onclick="openQuickAddModal('transfer')">${tr('⇄ Chuyển tiền giữa các túi')}</button>
     <div>${cards}</div>
   `;
 }
@@ -1697,23 +2002,23 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draf
 
   openModal(`
     <div class="modal-head">
-      <h3 class="modal-title">${isEditing ? 'Sửa giao dịch' : 'Ghi giao dịch mới'}</h3>
+      <h3 class="modal-title">${isEditing ? tr('Sửa giao dịch') : tr('Ghi giao dịch mới')}</h3>
       <button type="button" class="close-btn" onclick="closeModal()">×</button>
     </div>
     <form id="tx-form" novalidate>
       <input type="hidden" id="tx-edit-id" value="${isEditing ? escapeHtml(editingTx.id) : ''}" />
       <div class="type-switch">
-        <button type="button" data-tx-type="expense" class="tx-type-btn">Chi tiêu</button>
-        <button type="button" data-tx-type="income" class="tx-type-btn">Thu Nhập</button>
-        <button type="button" data-tx-type="transfer" class="tx-type-btn">Chuyển túi</button>
+        <button type="button" data-tx-type="expense" class="tx-type-btn">${tr('Chi tiêu')}</button>
+        <button type="button" data-tx-type="income" class="tx-type-btn">${tr('Thu Nhập')}</button>
+        <button type="button" data-tx-type="transfer" class="tx-type-btn">${tr('Chuyển túi')}</button>
       </div>
       <input type="hidden" id="tx-type" value="${activeType}" />
 
       <div class="form-group">
-        <label class="form-label">Số tiền (VNĐ)</label>
+        <label class="form-label">${tr('Số tiền (VNĐ)')}</label>
         ${renderAmountBoxHTML('tx-amount', {
           value: draft && draft.amount ? draft.amount : '',
-          placeholder: '0 hoặc 45000×2',
+          placeholder: tr('0 hoặc 45000×2'),
           allowNegative: false,
           showQuickChips: true
         })}
@@ -1721,19 +2026,19 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draf
 
       <div id="tx-pockets-row" class="form-group">
         <div>
-          <label class="form-label" id="lbl-pocket-from">Trừ từ túi</label>
+          <label class="form-label" id="lbl-pocket-from">${tr('Trừ từ túi')}</label>
           <select id="tx-pocket" class="form-select">${pocketOptionsHTML(pocketId)}</select>
         </div>
         <div class="hidden" id="wrap-to-pocket">
-          <label class="form-label">Đến túi</label>
+          <label class="form-label">${tr('Đến túi')}</label>
           <select id="tx-to-pocket" class="form-select">${pocketOptionsHTML(otherPocketId)}</select>
         </div>
       </div>
 
       <div class="form-group" id="wrap-category">
         <div class="form-label-row">
-          <label class="form-label">Danh mục chi tiêu</label>
-          <button type="button" class="link-btn" style="font-size:11px;" onclick="openCategoryManagerFromTx('expense')">Quản lý</button>
+          <label class="form-label">${tr('Danh mục chi tiêu')}</label>
+          <button type="button" class="link-btn" style="font-size:11px;" onclick="openCategoryManagerFromTx('expense')">${tr('Quản lý')}</button>
         </div>
         <div class="cat-grid">
           ${state.categories.map(c => `
@@ -1744,7 +2049,7 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draf
           `).join('')}
           <button type="button" class="cat-pick cat-pick-add" onclick="openAddCategoryFromTx('expense')">
             <div style="font-size:17px;line-height:1.15;font-weight:700;">+</div>
-            <div class="truncate" style="font-size:10px;font-weight:700;margin-top:2px;">Thêm</div>
+            <div class="truncate" style="font-size:10px;font-weight:700;margin-top:2px;">${tr('Thêm')}</div>
           </button>
         </div>
         <input type="hidden" id="tx-category" value="${defaultExpCatId}" />
@@ -1752,8 +2057,8 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draf
 
       <div class="form-group hidden" id="wrap-income-category">
         <div class="form-label-row">
-          <label class="form-label">Danh mục Thu Nhập</label>
-          <button type="button" class="link-btn" style="font-size:11px;" onclick="openCategoryManagerFromTx('income')">Quản lý</button>
+          <label class="form-label">${tr('Danh mục Thu Nhập')}</label>
+          <button type="button" class="link-btn" style="font-size:11px;" onclick="openCategoryManagerFromTx('income')">${tr('Quản lý')}</button>
         </div>
         <div class="cat-grid">
           ${state.incomeCategories.map(c => `
@@ -1764,7 +2069,7 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draf
           `).join('')}
           <button type="button" class="cat-pick cat-pick-add" onclick="openAddCategoryFromTx('income')">
             <div style="font-size:17px;line-height:1.15;font-weight:700;">+</div>
-            <div class="truncate" style="font-size:10px;font-weight:700;margin-top:2px;">Thêm</div>
+            <div class="truncate" style="font-size:10px;font-weight:700;margin-top:2px;">${tr('Thêm')}</div>
           </button>
         </div>
         <input type="hidden" id="tx-income-category" value="${defaultIncCatId}" />
@@ -1772,17 +2077,17 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draf
 
       <div class="form-grid-date-note form-group">
         <div>
-          <label class="form-label">Ngày</label>
+          <label class="form-label">${tr('Ngày')}</label>
           <input type="date" id="tx-date" class="form-input" value="${draft && draft.date ? draft.date : todayISO()}" required />
         </div>
         <div>
-          <label class="form-label">Ghi chú</label>
-          <input type="text" id="tx-note" class="form-input" placeholder="VD: Ăn trưa, Lương..." value="${draft && draft.note ? escapeHtml(draft.note) : ''}" />
+          <label class="form-label">${tr('Ghi chú')}</label>
+          <input type="text" id="tx-note" class="form-input" placeholder="${tr('VD: Ăn trưa, Lương...')}" value="${draft && draft.note ? escapeHtml(draft.note) : ''}" />
         </div>
       </div>
 
-      <button type="submit" class="btn-primary">${isEditing ? 'Cập nhật giao dịch' : 'Lưu giao dịch'}</button>
-      ${isEditing ? `<button type="button" class="btn-danger" onclick="deleteTransaction('${escapeHtml(editingTx.id)}')">Xóa giao dịch này</button>` : ''}
+      <button type="submit" class="btn-primary">${isEditing ? tr('Cập nhật giao dịch') : tr('Lưu giao dịch')}</button>
+      ${isEditing ? `<button type="button" class="btn-danger" onclick="deleteTransaction('${escapeHtml(editingTx.id)}')">${tr('Xóa giao dịch này')}</button>` : ''}
     </form>
   `);
 
@@ -1793,7 +2098,7 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draf
     document.getElementById('wrap-to-pocket').classList.toggle('hidden', type !== 'transfer');
     document.getElementById('wrap-category').classList.toggle('hidden', type !== 'expense');
     document.getElementById('wrap-income-category').classList.toggle('hidden', type !== 'income');
-    document.getElementById('lbl-pocket-from').textContent = type === 'transfer' ? 'Từ túi' : (type === 'income' ? 'Thu nhập vào túi' : 'Trừ từ túi');
+    document.getElementById('lbl-pocket-from').textContent = type === 'transfer' ? tr('Từ túi') : (type === 'income' ? tr('Thu nhập vào túi') : tr('Trừ từ túi'));
   };
 
   document.querySelectorAll('.tx-type-btn').forEach(b => b.addEventListener('click', () => setTypeUI(b.dataset.txType)));
@@ -1813,9 +2118,9 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draf
 
     if (!parsed.ok || parsed.value <= 0) {
       updateAmountPreview('tx-amount', false);
-      return showToast(parsed.ok ? 'Số tiền phải lớn hơn 0' : (parsed.error || 'Vui lòng nhập số tiền hợp lệ'));
+      return showToast(parsed.ok ? tr('Số tiền phải lớn hơn 0') : (parsed.error || tr('Vui lòng nhập số tiền hợp lệ')));
     }
-    if (type === 'transfer' && pkId === toPkId) return showToast('Hãy chọn 2 túi khác nhau');
+    if (type === 'transfer' && pkId === toPkId) return showToast(tr('Hãy chọn 2 túi khác nhau'));
 
     const chosenCat = type === 'expense'
       ? expCatId
@@ -1844,7 +2149,7 @@ function openQuickAddModal(defaultType = 'expense', defaultPocketId = null, draf
     pendingTxDraft = null;
     saveState();
     closeModal();
-    showToast(isEditing ? 'Đã cập nhật giao dịch' : 'Đã lưu giao dịch');
+    showToast(isEditing ? tr('Đã cập nhật giao dịch') : tr('Đã lưu giao dịch'));
     render();
   });
 }
@@ -1888,11 +2193,11 @@ function openTransactionDetail(txId) {
     : getCategoryById(tx.categoryId, 'expense');
   const subtitle = isExpense
     ? `${cat.icon} ${escapeHtml(cat.name)}`
-    : (isIncome ? `Thu Nhập • ${cat.icon} ${escapeHtml(cat.name)}` : 'Chuyển túi');
+    : (isIncome ? `Thu Nhập • ${cat.icon} ${escapeHtml(cat.name)}` : tr('Chuyển túi'));
 
   openModal(`
     <div class="modal-head">
-      <h3 class="modal-title">Chi tiết giao dịch</h3>
+      <h3 class="modal-title">${tr('Chi tiết giao dịch')}</h3>
       <button type="button" class="close-btn" onclick="closeModal()">×</button>
     </div>
     <div style="background:var(--surface-soft);border:1px solid var(--divider);border-radius:20px;padding:18px;text-align:center;margin-bottom:14px;">
@@ -1902,12 +2207,12 @@ function openTransactionDetail(txId) {
       </p>
     </div>
     <div style="font-size:13px;">
-      <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--divider);"><span style="color:var(--muted);">Ngày</span><strong>${formatDateVN(tx.date)}</strong></div>
-      <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--divider);"><span style="color:var(--muted);">Túi tiền</span><strong>${escapeHtml(getPocketName(tx.pocketId))}${tx.toPocketId ? ` → ${escapeHtml(getPocketName(tx.toPocketId))}` : ''}</strong></div>
-      <div style="display:flex;justify-content:space-between;padding:9px 0;"><span style="color:var(--muted);">Ghi chú</span><strong>${escapeHtml(tx.note || '—')}</strong></div>
+      <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--divider);"><span style="color:var(--muted);">${tr('Ngày')}</span><strong>${formatDateVN(tx.date)}</strong></div>
+      <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--divider);"><span style="color:var(--muted);">${tr('Túi tiền')}</span><strong>${escapeHtml(getPocketName(tx.pocketId))}${tx.toPocketId ? ` → ${escapeHtml(getPocketName(tx.toPocketId))}` : ''}</strong></div>
+      <div style="display:flex;justify-content:space-between;padding:9px 0;"><span style="color:var(--muted);">${tr('Ghi chú')}</span><strong>${escapeHtml(tx.note || '—')}</strong></div>
     </div>
-    <button type="button" class="btn-primary" style="margin-top:14px;" onclick="openEditTransaction('${tx.id}')">Sửa giao dịch</button>
-    <button type="button" class="btn-danger" onclick="deleteTransaction('${tx.id}')">Xóa giao dịch này</button>
+    <button type="button" class="btn-primary" style="margin-top:14px;" onclick="openEditTransaction('${tx.id}')">${tr('Sửa giao dịch')}</button>
+    <button type="button" class="btn-danger" onclick="deleteTransaction('${tx.id}')">${tr('Xóa giao dịch này')}</button>
   `);
 }
 
@@ -1915,7 +2220,7 @@ function deleteTransaction(txId) {
   state.transactions = state.transactions.filter(t => t.id !== txId);
   saveState();
   closeModal();
-  showToast('Đã xóa giao dịch');
+  showToast(tr('Đã xóa giao dịch'));
   render();
 }
 
@@ -1966,7 +2271,7 @@ function openCategoryManagerModal(returnTarget = null, kind = 'expense') {
     const subParts = [];
     if (usage.txCount > 0) subParts.push(`${usage.txCount} giao dịch`);
     if (usage.recCount > 0) subParts.push(`${usage.recCount} định kỳ`);
-    const subText = subParts.length > 0 ? subParts.join(' • ') : 'Chưa có giao dịch';
+    const subText = subParts.length > 0 ? subParts.join(' • ') : tr('Chưa có giao dịch');
 
     return `
       <div class="cat-mgr-row">
@@ -1978,8 +2283,8 @@ function openCategoryManagerModal(returnTarget = null, kind = 'expense') {
           </div>
         </div>
         <div class="cat-mgr-actions">
-          <button type="button" class="cat-mgr-btn pill-slate" onclick="openCategoryModal('${c.id}', '${retCtx}', '${activeKind}')">Sửa</button>
-          ${list.length > 1 ? `<button type="button" class="cat-mgr-btn pill-rose" onclick="openDeleteCategoryModal('${c.id}', '${retCtx}', '${activeKind}')">Xóa</button>` : ''}
+          <button type="button" class="cat-mgr-btn pill-slate" onclick="openCategoryModal('${c.id}', '${retCtx}', '${activeKind}')">${tr('Sửa')}</button>
+          ${list.length > 1 ? `<button type="button" class="cat-mgr-btn pill-rose" onclick="openDeleteCategoryModal('${c.id}', '${retCtx}', '${activeKind}')">${tr('Xóa')}</button>` : ''}
         </div>
       </div>
     `;
@@ -1990,20 +2295,20 @@ function openCategoryManagerModal(returnTarget = null, kind = 'expense') {
   openModal(`
     <div class="modal-head">
       <div>
-        <h3 class="modal-title">Quản lý danh mục</h3>
+        <h3 class="modal-title">${tr('Quản lý danh mục')}</h3>
         <p style="margin:2px 0 0;font-size:11px;color:var(--muted);">${activeKind === 'income' ? `${state.incomeCategories.length} danh mục Thu Nhập` : `${state.categories.length} danh mục Chi tiêu`}</p>
       </div>
       <button type="button" class="close-btn" onclick="${closeAction}">×</button>
     </div>
 
     <div class="cat-kind-switch">
-      <button type="button" class="tx-type-btn ${activeKind === 'expense' ? 'active' : ''}" onclick="openCategoryManagerModal(${retArg}, 'expense')">Chi tiêu (${state.categories.length})</button>
-      <button type="button" class="tx-type-btn ${activeKind === 'income' ? 'active' : ''}" onclick="openCategoryManagerModal(${retArg}, 'income')">Thu Nhập (${state.incomeCategories.length})</button>
+      <button type="button" class="tx-type-btn ${activeKind === 'expense' ? 'active' : ''}" onclick="openCategoryManagerModal(${retArg}, 'expense')">${tr('Chi tiêu')} (${state.categories.length})</button>
+      <button type="button" class="tx-type-btn ${activeKind === 'income' ? 'active' : ''}" onclick="openCategoryManagerModal(${retArg}, 'income')">${tr('Thu Nhập')} (${state.incomeCategories.length})</button>
     </div>
 
-    <button type="button" class="btn-soft-blue" onclick="openCategoryModal(null, '${retCtx}', '${activeKind}')">+ Thêm danh mục ${activeKind === 'income' ? 'Thu Nhập' : 'Chi tiêu'}</button>
+    <button type="button" class="btn-soft-blue" onclick="openCategoryModal(null, '${retCtx}', '${activeKind}')">+ Thêm danh mục ${activeKind === 'income' ? tr('Thu Nhập') : tr('Chi tiêu')}</button>
     <div class="cat-mgr-list">${rowsHTML}</div>
-    ${returnTarget === 'tx' ? '<button type="button" class="btn-primary" onclick="returnToPendingTx()">Quay lại ghi giao dịch</button>' : ''}
+    ${returnTarget === 'tx' ? `<button type="button" class="btn-primary" onclick="returnToPendingTx()">${tr('Quay lại ghi giao dịch')}</button>` : ''}
   `);
 }
 
@@ -2039,10 +2344,10 @@ function openCategoryModal(catId = null, returnContext = 'manager', kind = 'expe
       ? `openCategoryManagerModal('tx', '${activeKind}')`
       : `openCategoryManagerModal(null, '${activeKind}')`);
 
-  const kindLabel = activeKind === 'income' ? 'Thu Nhập' : 'Chi tiêu';
+  const kindLabel = activeKind === 'income' ? tr('Thu Nhập') : tr('Chi tiêu');
   const placeholder = activeKind === 'income'
-    ? 'VD: Lương chính, Freelance, Cổ tức...'
-    : 'VD: Cà phê, Thú cưng, Tiền điện...';
+    ? tr('VD: Lương chính, Freelance, Cổ tức...')
+    : tr('VD: Cà phê, Thú cưng, Tiền điện...');
 
   openModal(`
     <div class="modal-head">
@@ -2051,24 +2356,24 @@ function openCategoryModal(catId = null, returnContext = 'manager', kind = 'expe
     </div>
     <form id="cat-form">
       <div class="form-group">
-        <label class="form-label">Tên danh mục</label>
+        <label class="form-label">${tr('Tên danh mục')}</label>
         <input type="text" id="cat-name" class="form-input" required maxlength="40" value="${existing ? escapeHtml(existing.name) : ''}" placeholder="${placeholder}" />
       </div>
 
       <div class="form-group">
-        <label class="form-label">Biểu tượng</label>
+        <label class="form-label">${tr('Biểu tượng')}</label>
         <div class="icon-grid">
           ${icons.map(ic => `<button type="button" data-cat-icon="${ic}" class="pk-icon-btn ${ic === selIcon ? 'active' : ''}" onclick="pickCategoryIcon('${ic}')">${ic}</button>`).join('')}
         </div>
         <div class="emoji-custom-row">
           <span id="cat-icon-preview" class="emoji-preview" style="background:${selBg}">${selIcon}</span>
-          <input type="text" id="cat-icon-custom" class="form-input" maxlength="8" value="${escapeHtml(selIcon)}" placeholder="Hoặc nhập emoji bất kỳ từ bàn phím" oninput="syncCustomCategoryIcon(this.value)" />
+          <input type="text" id="cat-icon-custom" class="form-input" maxlength="8" value="${escapeHtml(selIcon)}" placeholder="${tr('Hoặc nhập emoji bất kỳ từ bàn phím')}" oninput="syncCustomCategoryIcon(this.value)" />
         </div>
         <input type="hidden" id="cat-icon" value="${escapeHtml(selIcon)}" />
       </div>
 
       <div class="form-group">
-        <label class="form-label">Màu sắc hiển thị</label>
+        <label class="form-label">${tr('Màu sắc hiển thị')}</label>
         <div class="color-row">
           ${CATEGORY_COLORS.map(c => `<button type="button" data-cat-color="${c.hex}" class="pk-color-btn ${c.hex === selColor ? 'active' : ''}" style="background:${c.hex}" onclick="pickCategoryColor('${c.hex}', '${c.bg}')"></button>`).join('')}
         </div>
@@ -2076,8 +2381,8 @@ function openCategoryModal(catId = null, returnContext = 'manager', kind = 'expe
         <input type="hidden" id="cat-bg" value="${selBg}" />
       </div>
 
-      <button type="submit" class="btn-primary">${existing ? 'Lưu thay đổi' : 'Thêm danh mục'}</button>
-      ${existing && list.length > 1 ? `<button type="button" class="btn-danger" onclick="openDeleteCategoryModal('${existing.id}', '${returnContext}', '${activeKind}')">Xóa danh mục này</button>` : ''}
+      <button type="submit" class="btn-primary">${existing ? tr('Lưu thay đổi') : tr('Thêm danh mục')}</button>
+      ${existing && list.length > 1 ? `<button type="button" class="btn-danger" onclick="openDeleteCategoryModal('${existing.id}', '${returnContext}', '${activeKind}')">${tr('Xóa danh mục này')}</button>` : ''}
     </form>
   `);
 
@@ -2089,7 +2394,7 @@ function openCategoryModal(catId = null, returnContext = 'manager', kind = 'expe
     const color = document.getElementById('cat-color').value || defaultColorObj.hex;
     const bg = document.getElementById('cat-bg').value || defaultColorObj.bg;
 
-    if (!name) return showToast('Vui lòng nhập tên danh mục');
+    if (!name) return showToast(tr('Vui lòng nhập tên danh mục'));
 
     let savedId = null;
     if (existing) {
@@ -2146,7 +2451,7 @@ function pickCategoryColor(hex, bg) {
 function openDeleteCategoryModal(catId, returnContext = 'manager', kind = 'expense') {
   const activeKind = kind === 'income' ? 'income' : 'expense';
   const list = getCategoryList(activeKind);
-  if (list.length <= 1) return showToast('Cần giữ lại ít nhất 1 danh mục');
+  if (list.length <= 1) return showToast(tr('Cần giữ lại ít nhất 1 danh mục'));
   const target = list.find(c => c.id === catId);
   if (!target) return;
 
@@ -2160,10 +2465,10 @@ function openDeleteCategoryModal(catId, returnContext = 'manager', kind = 'expen
 
   const usageBlock = usage.total > 0 ? `
     <div class="info-box" style="margin-bottom:14px;">
-      Danh mục <strong>${target.icon} ${escapeHtml(target.name)}</strong> đang được gắn với <strong>${usage.txCount} giao dịch</strong>${usage.recCount > 0 ? ` và <strong>${usage.recCount} khoản định kỳ</strong>` : ''}. Toàn bộ sẽ được chuyển sang danh mục bên dưới để không mất lịch sử.
+      ${tr('Danh mục')} <strong>${target.icon} ${escapeHtml(target.name)}</strong> đang được gắn với <strong>${usage.txCount} giao dịch</strong>${usage.recCount > 0 ? ` và <strong>${usage.recCount} khoản định kỳ</strong>` : ''}. Toàn bộ sẽ được chuyển sang danh mục bên dưới để không mất lịch sử.
     </div>
     <div class="form-group">
-      <label class="form-label">Chuyển dữ liệu sang danh mục</label>
+      <label class="form-label">${tr('Chuyển dữ liệu sang danh mục')}</label>
       <select id="del-cat-fallback" class="form-select">
         ${others.map(c => `<option value="${c.id}" ${c.id === defaultFallback.id ? 'selected' : ''}>${c.icon} ${escapeHtml(c.name)}</option>`).join('')}
       </select>
@@ -2176,19 +2481,19 @@ function openDeleteCategoryModal(catId, returnContext = 'manager', kind = 'expen
 
   openModal(`
     <div class="modal-head">
-      <h3 class="modal-title">Xóa danh mục</h3>
+      <h3 class="modal-title">${tr('Xóa danh mục')}</h3>
       <button type="button" class="close-btn" onclick="${backAction}">×</button>
     </div>
     ${usageBlock}
-    <button type="button" class="btn-danger" style="margin-top:0;padding:13px;font-size:13.5px;" onclick="confirmDeleteCategory('${catId}', '${returnContext}', '${activeKind}')">${usage.total > 0 ? 'Chuyển dữ liệu & Xóa' : 'Xóa danh mục'}</button>
-    <button type="button" class="pill-btn pill-slate" style="width:100%;margin-top:8px;padding:11px;" onclick="${backAction}">Hủy</button>
+    <button type="button" class="btn-danger" style="margin-top:0;padding:13px;font-size:13.5px;" onclick="confirmDeleteCategory('${catId}', '${returnContext}', '${activeKind}')">${usage.total > 0 ? tr('Chuyển dữ liệu & Xóa') : tr('Xóa danh mục')}</button>
+    <button type="button" class="pill-btn pill-slate" style="width:100%;margin-top:8px;padding:11px;" onclick="${backAction}">${tr('Hủy')}</button>
   `);
 }
 
 function confirmDeleteCategory(catId, returnContext = 'manager', kind = 'expense') {
   const activeKind = kind === 'income' ? 'income' : 'expense';
   const list = getCategoryList(activeKind);
-  if (list.length <= 1) return showToast('Cần giữ lại ít nhất 1 danh mục');
+  if (list.length <= 1) return showToast(tr('Cần giữ lại ít nhất 1 danh mục'));
   const others = list.filter(c => c.id !== catId);
   const fallbackEl = document.getElementById('del-cat-fallback');
   const fallbackId = (fallbackEl && fallbackEl.value) || (others[0] ? others[0].id : '');
@@ -2213,7 +2518,7 @@ function confirmDeleteCategory(catId, returnContext = 'manager', kind = 'expense
 
   saveState();
   render();
-  showToast('Đã xóa danh mục');
+  showToast(tr('Đã xóa danh mục'));
 
   if (returnContext === 'manager-tx') {
     openCategoryManagerModal('tx', activeKind);
@@ -2226,30 +2531,30 @@ function openRecurringModal(recId = null) {
   const existing = recId ? state.recurring.find(r => r.id === recId) : null;
   openModal(`
     <div class="modal-head">
-      <h3 class="modal-title">${existing ? 'Sửa khoản định kỳ' : 'Thêm chi phí định kỳ'}</h3>
+      <h3 class="modal-title">${existing ? tr('Sửa khoản định kỳ') : tr('Thêm chi phí định kỳ')}</h3>
       <button type="button" class="close-btn" onclick="closeModal()">×</button>
     </div>
     <form id="rec-form" novalidate>
       <div class="form-group">
-        <label class="form-label">Tên khoản chi</label>
-        <input type="text" id="rec-title" class="form-input" required value="${existing ? escapeHtml(existing.title) : ''}" placeholder="VD: Tiền nhà, Học phí bé, iCloud..." />
+        <label class="form-label">${tr('Tên khoản chi')}</label>
+        <input type="text" id="rec-title" class="form-input" required value="${existing ? escapeHtml(existing.title) : ''}" placeholder="${tr('VD: Tiền nhà, Học phí bé, iCloud...')}" />
       </div>
       <div class="form-group">
-        <label class="form-label">Số tiền hàng tháng (VNĐ)</label>
+        <label class="form-label">${tr('Số tiền hàng tháng (VNĐ)')}</label>
         ${renderAmountBoxHTML('rec-amount', {
           value: existing ? String(existing.amount) : '',
-          placeholder: '0 hoặc 500000×2',
+          placeholder: tr('0 hoặc 500000×2'),
           allowNegative: false,
           showQuickChips: false
         })}
       </div>
       <div class="form-grid-2 form-group">
         <div>
-          <label class="form-label">Ngày ghi (1–28)</label>
+          <label class="form-label">${tr('Ngày ghi (1–28)')}</label>
           <input type="text" id="rec-day" class="form-input tabular-nums" inputmode="numeric" autocomplete="off" maxlength="2" required value="${existing ? existing.dayOfMonth : 5}" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,2)" />
         </div>
         <div>
-          <label class="form-label">Trừ từ túi</label>
+          <label class="form-label">${tr('Trừ từ túi')}</label>
           <select id="rec-pocket" class="form-select">
             ${state.pockets.map(p => `<option value="${p.id}" ${existing && existing.pocketId === p.id ? 'selected' : ''}>${p.icon} ${escapeHtml(p.name)}</option>`).join('')}
           </select>
@@ -2257,15 +2562,15 @@ function openRecurringModal(recId = null) {
       </div>
       <div class="form-group">
         <div class="form-label-row">
-          <label class="form-label">Danh mục</label>
-          <button type="button" class="link-btn" style="font-size:11px;" onclick="openCategoryManagerModal(null, 'expense')">Quản lý</button>
+          <label class="form-label">${tr('Danh mục')}</label>
+          <button type="button" class="link-btn" style="font-size:11px;" onclick="openCategoryManagerModal(null, 'expense')">${tr('Quản lý')}</button>
         </div>
         <select id="rec-cat" class="form-select">
           ${state.categories.map(c => `<option value="${c.id}" ${existing && existing.categoryId === c.id ? 'selected' : ''}>${c.icon} ${escapeHtml(c.name)}</option>`).join('')}
         </select>
       </div>
-      <button type="submit" class="btn-primary">${existing ? 'Cập nhật' : 'Lưu khoản định kỳ'}</button>
-      ${existing ? `<button type="button" class="btn-danger" onclick="deleteRecurring('${existing.id}')">Xóa khoản định kỳ này</button>` : ''}
+      <button type="submit" class="btn-primary">${existing ? tr('Cập nhật') : tr('Lưu khoản định kỳ')}</button>
+      ${existing ? `<button type="button" class="btn-danger" onclick="deleteRecurring('${existing.id}')">${tr('Xóa khoản định kỳ này')}</button>` : ''}
     </form>
   `);
 
@@ -2274,16 +2579,16 @@ function openRecurringModal(recId = null) {
   document.getElementById('rec-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const title = document.getElementById('rec-title').value.trim();
-    if (!title) return showToast('Vui lòng nhập tên khoản chi');
+    if (!title) return showToast(tr('Vui lòng nhập tên khoản chi'));
 
     const parsed = evalAmountExpression(document.getElementById('rec-amount').value);
     if (!parsed.ok || parsed.value <= 0) {
       updateAmountPreview('rec-amount', false);
-      return showToast(parsed.ok ? 'Số tiền phải lớn hơn 0' : (parsed.error || 'Vui lòng nhập số tiền hợp lệ'));
+      return showToast(parsed.ok ? tr('Số tiền phải lớn hơn 0') : (parsed.error || tr('Vui lòng nhập số tiền hợp lệ')));
     }
     const amount = parsed.value;
     const rawDay = Number(document.getElementById('rec-day').value);
-    if (!rawDay || rawDay < 1 || rawDay > 28) return showToast('Ngày ghi hàng tháng từ 1 đến 28');
+    if (!rawDay || rawDay < 1 || rawDay > 28) return showToast(tr('Ngày ghi hàng tháng từ 1 đến 28'));
     const dayOfMonth = Math.min(28, Math.max(1, rawDay));
     const pocketId = document.getElementById('rec-pocket').value;
     const categoryId = document.getElementById('rec-cat').value;
@@ -2295,7 +2600,7 @@ function openRecurringModal(recId = null) {
     }
     saveState();
     closeModal();
-    showToast(existing ? 'Đã cập nhật khoản định kỳ' : 'Đã thêm khoản định kỳ');
+    showToast(existing ? tr('Đã cập nhật khoản định kỳ') : tr('Đã thêm khoản định kỳ'));
     render();
   });
 }
@@ -2304,7 +2609,7 @@ function deleteRecurring(id) {
   state.recurring = state.recurring.filter(r => r.id !== id);
   saveState();
   closeModal();
-  showToast('Đã xóa khoản định kỳ');
+  showToast(tr('Đã xóa khoản định kỳ'));
   render();
 }
 
@@ -2316,16 +2621,16 @@ function openPocketModal(pocketId = null) {
 
   openModal(`
     <div class="modal-head">
-      <h3 class="modal-title">${existing ? 'Chỉnh sửa túi tiền' : 'Tạo túi tiền mới'}</h3>
+      <h3 class="modal-title">${existing ? tr('Chỉnh sửa túi tiền') : tr('Tạo túi tiền mới')}</h3>
       <button type="button" class="close-btn" onclick="closeModal()">×</button>
     </div>
     <form id="pk-form" novalidate>
       <div class="form-group">
-        <label class="form-label">Tên túi tiền</label>
-        <input type="text" id="pk-name" class="form-input" required value="${existing ? escapeHtml(existing.name) : ''}" placeholder="VD: Tiền du lịch, Quỹ khẩn cấp..." />
+        <label class="form-label">${tr('Tên túi tiền')}</label>
+        <input type="text" id="pk-name" class="form-input" required value="${existing ? escapeHtml(existing.name) : ''}" placeholder="${tr('VD: Tiền du lịch, Quỹ khẩn cấp...')}" />
       </div>
       <div class="form-group">
-        <label class="form-label">Số dư ban đầu (VNĐ)</label>
+        <label class="form-label">${tr('Số dư ban đầu (VNĐ)')}</label>
         ${renderAmountBoxHTML('pk-init', {
           value: existing ? String(existing.initialBalance) : '0',
           placeholder: '0',
@@ -2334,26 +2639,26 @@ function openPocketModal(pocketId = null) {
         })}
       </div>
       <div class="form-group">
-        <label class="form-label">Biểu tượng</label>
+        <label class="form-label">${tr('Biểu tượng')}</label>
         <div class="icon-grid">
           ${POCKET_ICONS.map(ic => `<button type="button" data-pk-icon="${ic}" class="pk-icon-btn ${ic === selIcon ? 'active' : ''}" onclick="pickPocketIcon('${ic}')">${ic}</button>`).join('')}
         </div>
         <div class="emoji-custom-row">
           <span id="pk-icon-preview" class="emoji-preview" style="background:${selSoft}">${selIcon}</span>
-          <input type="text" id="pk-icon-custom" class="form-input" maxlength="8" value="${escapeHtml(selIcon)}" placeholder="Hoặc nhập emoji bất kỳ từ bàn phím" oninput="syncCustomPocketIcon(this.value)" />
+          <input type="text" id="pk-icon-custom" class="form-input" maxlength="8" value="${escapeHtml(selIcon)}" placeholder="${tr('Hoặc nhập emoji bất kỳ từ bàn phím')}" oninput="syncCustomPocketIcon(this.value)" />
         </div>
         <input type="hidden" id="pk-icon" value="${escapeHtml(selIcon)}" />
       </div>
       <div class="form-group">
-        <label class="form-label">Màu sắc</label>
+        <label class="form-label">${tr('Màu sắc')}</label>
         <div class="color-row">
           ${POCKET_COLORS.map(c => `<button type="button" data-pk-color="${c.hex}" class="pk-color-btn ${c.hex === selColor ? 'active' : ''}" style="background:${c.hex}" onclick="pickPocketColor('${c.hex}', '${c.soft}')"></button>`).join('')}
         </div>
         <input type="hidden" id="pk-color" value="${selColor}" />
         <input type="hidden" id="pk-soft" value="${selSoft}" />
       </div>
-      <button type="submit" class="btn-primary">${existing ? 'Lưu thay đổi' : 'Tạo túi tiền'}</button>
-      ${existing && state.pockets.length > 1 ? `<button type="button" class="btn-danger" onclick="deletePocket('${existing.id}')">Xóa túi này</button>` : ''}
+      <button type="submit" class="btn-primary">${existing ? tr('Lưu thay đổi') : tr('Tạo túi tiền')}</button>
+      ${existing && state.pockets.length > 1 ? `<button type="button" class="btn-danger" onclick="deletePocket('${existing.id}')">${tr('Xóa túi này')}</button>` : ''}
     </form>
   `);
 
@@ -2362,7 +2667,7 @@ function openPocketModal(pocketId = null) {
   document.getElementById('pk-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const name = document.getElementById('pk-name').value.trim();
-    if (!name) return showToast('Vui lòng nhập tên túi tiền');
+    if (!name) return showToast(tr('Vui lòng nhập tên túi tiền'));
 
     const rawInit = document.getElementById('pk-init').value.trim();
     let initialBalance = 0;
@@ -2370,7 +2675,7 @@ function openPocketModal(pocketId = null) {
       const parsed = evalAmountExpression(rawInit);
       if (!parsed.ok) {
         updateAmountPreview('pk-init', true);
-        return showToast(parsed.error || 'Số dư ban đầu không hợp lệ');
+        return showToast(parsed.error || tr('Số dư ban đầu không hợp lệ'));
       }
       initialBalance = parsed.value;
     }
@@ -2391,7 +2696,7 @@ function openPocketModal(pocketId = null) {
     }
     saveState();
     closeModal();
-    showToast(existing ? 'Đã cập nhật túi tiền' : 'Đã tạo túi tiền mới');
+    showToast(existing ? tr('Đã cập nhật túi tiền') : tr('Đã tạo túi tiền mới'));
     render();
   });
 }
@@ -2425,7 +2730,7 @@ function pickPocketColor(hex, soft) {
 }
 
 function deletePocket(id) {
-  if (state.pockets.length <= 1) return showToast('Cần giữ lại ít nhất 1 túi tiền');
+  if (state.pockets.length <= 1) return showToast(tr('Cần giữ lại ít nhất 1 túi tiền'));
   state.pockets = state.pockets.filter(p => p.id !== id);
   if (state.selectedPocketFilter === id) state.selectedPocketFilter = 'all';
   if (Array.isArray(state.includedPocketIds)) {
@@ -2433,7 +2738,7 @@ function deletePocket(id) {
   }
   saveState();
   closeModal();
-  showToast('Đã xóa túi tiền');
+  showToast(tr('Đã xóa túi tiền'));
   render();
 }
 
@@ -2461,31 +2766,31 @@ function openBalanceScopeModal() {
   openModal(`
     <div class="modal-head">
       <div>
-        <h3 class="modal-title">Tùy chỉnh tổng số dư</h3>
-        <p style="margin:2px 0 0;font-size:11px;color:var(--muted);">Chọn các túi tiền muốn cộng vào số dư chính</p>
+        <h3 class="modal-title">${tr('Tùy chỉnh tổng số dư')}</h3>
+        <p style="margin:2px 0 0;font-size:11px;color:var(--muted);">${tr('Chọn các túi tiền muốn cộng vào số dư chính')}</p>
       </div>
       <button type="button" class="close-btn" onclick="closeModal()">×</button>
     </div>
 
     <div class="form-label-row" style="margin-bottom:8px;">
-      <span class="form-label">Danh sách túi (${state.pockets.length})</span>
-      <button type="button" class="link-btn" style="font-size:11.5px;" onclick="selectAllBalanceScope()">Chọn tất cả</button>
+      <span class="form-label">${isEn() ? `Pockets (${state.pockets.length})` : `Danh sách túi (${state.pockets.length})`}</span>
+      <button type="button" class="link-btn" style="font-size:11.5px;" onclick="selectAllBalanceScope()">${tr('Chọn tất cả')}</button>
     </div>
 
     <div class="scope-list">${rowsHTML}</div>
 
     <div class="scope-summary">
       <div class="scope-summary-row">
-        <span>Số dư hiển thị (<strong id="scope-count" style="color:var(--text);">0/${state.pockets.length}</strong> túi)</span>
+        <span>${isEn() ? `Shown balance (<strong id="scope-count" style="color:var(--text);">0/${state.pockets.length}</strong>)` : `Số dư hiển thị (<strong id="scope-count" style="color:var(--text);">0/${state.pockets.length}</strong> túi)`}</span>
         <strong id="scope-selected-total" class="tabular-nums text-blue" style="font-size:14px;">0 ₫</strong>
       </div>
       <div class="scope-summary-row">
-        <span>Toàn bộ tài khoản (${state.pockets.length} túi)</span>
+        <span>Toàn bộ tài khoản (${state.pockets.length} ${isEn() ? 'pockets' : 'túi'})</span>
         <span class="tabular-nums" style="font-weight:700;color:var(--text-2);">${formatVND(totalBal)}</span>
       </div>
     </div>
 
-    <button type="button" class="btn-primary" onclick="saveBalanceScope()">Lưu tùy chỉnh</button>
+    <button type="button" class="btn-primary" onclick="saveBalanceScope()">${tr('Lưu tùy chỉnh')}</button>
   `);
 
   refreshBalanceScopePreview();
@@ -2529,8 +2834,8 @@ function saveBalanceScope() {
   closeModal();
   showToast(
     state.includedPocketIds === null
-      ? 'Đang tính tổng tất cả túi tiền'
-      : `Đã chọn ${checkedIds.length}/${state.pockets.length} túi vào tổng số dư`
+      ? tr('Đang tính tổng tất cả túi tiền')
+      : `Đã chọn ${checkedIds.length}/${state.pockets.length} ${isEn() ? 'pockets' : 'túi'} vào tổng số dư`
   );
   render();
 }
@@ -2539,26 +2844,34 @@ function openSettingsModal() {
   const lockOn = lockConfig.enabled && Boolean(lockConfig.pinHash);
   const lockBadge = lockOn
     ? `<span class="sec-badge pill-green">${lockConfig.biometricEnabled ? 'Face ID + PIN' : `PIN ${lockConfig.pinLength} số`}</span>`
-    : '<span class="sec-badge pill-slate">Đang tắt</span>';
+    : `<span class="sec-badge pill-slate">${tr('Đang tắt')}</span>`;
 
   openModal(`
     <div class="modal-head">
-      <h3 class="modal-title">Cài đặt & Dữ liệu</h3>
+      <h3 class="modal-title">${tr('Cài đặt & Dữ liệu')}</h3>
       <button type="button" class="close-btn" onclick="closeModal()">×</button>
     </div>
+    <div class="lang-switch-row">
+      <span style="font-size:13px;font-weight:700;color:var(--text);">🌐 ${tr('Đổi ngôn ngữ')}</span>
+      <div class="lang-switch-pills">
+        <button type="button" class="lang-pill ${!isEn() ? 'active' : ''}" onclick="setLanguage('vi', true)">Tiếng Việt</button>
+        <button type="button" class="lang-pill ${isEn() ? 'active' : ''}" onclick="setLanguage('en', true)">English</button>
+      </div>
+    </div>
+
     <button type="button" class="settings-btn ${lockOn ? 'pill-green' : 'pill-slate'}" onclick="openSecurityModal()">
-      <span>Khóa bảo mật (Passcode & Face ID)</span>
+      <span>${tr('Khóa bảo mật (Passcode & Face ID)')}</span>
       <span style="display:inline-flex;align-items:center;gap:6px;">${lockBadge}<span>›</span></span>
     </button>
-    <button type="button" class="settings-btn pill-blue" onclick="openCategoryManagerModal(null, 'expense')"><span>Quản lý danh mục (${state.categories.length} chi • ${state.incomeCategories.length} thu)</span><span>›</span></button>
+    <button type="button" class="settings-btn pill-blue" onclick="openCategoryManagerModal(null, 'expense')"><span>${isEn() ? `Manage categories (${state.categories.length} exp • ${state.incomeCategories.length} inc)` : `Quản lý danh mục (${state.categories.length} chi • ${state.incomeCategories.length} thu)`}</span><span>›</span></button>
     <div class="info-box">
       <strong>Sao lưu chuẩn iPhone:</strong> Bấm sao lưu sẽ mở bảng <strong>Chia sẻ iOS</strong> để bạn chọn <strong>Lưu vào Tệp</strong> (hoặc AirDrop) mà không cần đăng nhập tài khoản.
     </div>
-    <button type="button" class="settings-btn pill-green" onclick="exportBackupJSON()"><span>Sao lưu toàn bộ dữ liệu (JSON)</span><span>↗</span></button>
-    <button type="button" class="settings-btn pill-blue" onclick="triggerImportJSON()"><span>Khôi phục từ file sao lưu (JSON)</span><span>↑</span></button>
-    <button type="button" class="settings-btn pill-slate" onclick="exportCSV()"><span>Xuất bảng chi tiêu ra CSV (Excel)</span><span>↗</span></button>
-    <button type="button" class="settings-btn pill-amber" onclick="resetDemoData()"><span>Khôi phục dữ liệu mẫu ban đầu</span><span>↺</span></button>
-    <button type="button" class="settings-btn pill-rose" onclick="clearAllData()"><span>Xóa toàn bộ giao dịch (bắt đầu trắng)</span><span>✕</span></button>
+    <button type="button" class="settings-btn pill-green" onclick="exportBackupJSON()"><span>${tr('Sao lưu toàn bộ dữ liệu (JSON)')}</span><span>↗</span></button>
+    <button type="button" class="settings-btn pill-blue" onclick="triggerImportJSON()"><span>${tr('Khôi phục từ file sao lưu (JSON)')}</span><span>↑</span></button>
+    <button type="button" class="settings-btn pill-slate" onclick="exportCSV()"><span>${tr('Xuất bảng chi tiêu ra CSV (Excel)')}</span><span>↗</span></button>
+    <button type="button" class="settings-btn pill-amber" onclick="resetDemoData()"><span>${tr('Khôi phục dữ liệu mẫu ban đầu')}</span><span>↺</span></button>
+    <button type="button" class="settings-btn pill-rose" onclick="clearAllData()"><span>${tr('Xóa toàn bộ giao dịch (bắt đầu trắng)')}</span><span>✕</span></button>
   `);
 }
 
@@ -2575,7 +2888,7 @@ async function shareOrDownloadFile(content, filename, mimeType, shareTitle, fall
             title: shareTitle,
             files: [file]
           });
-          showToast('Đã chia sẻ / Lưu file thành công');
+          showToast(tr('Đã chia sẻ / Lưu file thành công'));
           return;
         } finally {
           suspendAutoLock(1500);
@@ -2604,7 +2917,7 @@ function exportBackupJSON() {
     `tai-chinh-ca-nhan-backup-${todayISO()}.json`,
     'application/json',
     'Sao lưu Tài Chính Cá Nhân',
-    'Đã tải file sao lưu JSON'
+    tr('Đã tải file sao lưu JSON')
   );
 }
 
@@ -2624,16 +2937,16 @@ document.getElementById('json-import-input').addEventListener('change', (e) => {
     try {
       const parsed = JSON.parse(String(reader.result || '{}'));
       if (!Array.isArray(parsed.pockets) || parsed.pockets.length === 0) {
-        return showToast('File JSON không đúng định dạng Tài Chính Cá Nhân');
+        return showToast(tr('File JSON không đúng định dạng Tài Chính Cá Nhân'));
       }
       hydrateFromObject(parsed);
       state.selectedPocketFilter = 'all';
       saveState();
       closeModal();
-      showToast('Đã khôi phục dữ liệu thành công');
+      showToast(tr('Đã khôi phục dữ liệu thành công'));
       render();
     } catch (err) {
-      showToast('Không thể đọc file sao lưu');
+      showToast(tr('Không thể đọc file sao lưu'));
     }
   };
   reader.readAsText(file);
@@ -2643,7 +2956,7 @@ function exportCSV() {
   const header = 'Ngay,Loai,SoTien,TuiTien,DanhMuc,GhiChu\n';
   const rows = state.transactions.map(t => {
     const catName = t.type === 'transfer'
-      ? 'Chuyển túi'
+      ? tr('Chuyển túi')
       : getCategoryById(t.categoryId, t.type === 'income' ? 'income' : 'expense').name;
     const cat = catName.replace(/"/g, '""');
     const pk = getPocketName(t.pocketId).replace(/"/g, '""');
@@ -2656,14 +2969,14 @@ function exportCSV() {
     `tai-chinh-ca-nhan-${todayISO()}.csv`,
     'text/csv',
     'Bảng dữ liệu Tài Chính Cá Nhân (CSV)',
-    'Đã xuất file CSV'
+    tr('Đã xuất file CSV')
   );
 }
 
 function resetDemoData() {
   seedSampleData();
   closeModal();
-  showToast('Đã khôi phục dữ liệu mẫu');
+  showToast(tr('Đã khôi phục dữ liệu mẫu'));
   render();
 }
 
@@ -2672,7 +2985,7 @@ function clearAllData() {
   state.recurring = [];
   saveState();
   closeModal();
-  showToast('Đã xóa sạch giao dịch');
+  showToast(tr('Đã xóa sạch giao dịch'));
   render();
 }
 
@@ -2896,9 +3209,9 @@ async function checkPlatformBiometric() {
 }
 
 function getAutoLockLabel(sec) {
-  if (sec === 60) return 'Sau 1 phút';
-  if (sec === 300) return 'Sau 5 phút';
-  return 'Ngay lập tức';
+  if (sec === 60) return tr('Sau 1 phút');
+  if (sec === 300) return tr('Sau 5 phút');
+  return tr('Ngay lập tức');
 }
 
 function syncQuickLockButton() {
@@ -2942,20 +3255,20 @@ function renderLockScreen() {
 
   const keyBtn = (d) => `<button type="button" class="pin-key tabular-nums" ${isLockedOut ? 'disabled' : ''} onclick="pressLockDigit('${d}')">${d}</button>`;
   const leftBottom = canBio
-    ? `<button type="button" class="pin-key pin-key-ghost" aria-label="Mở bằng Face ID" onclick="unlockWithBiometric()">${faceIdIconSVG(24)}</button>`
+    ? `<button type="button" class="pin-key pin-key-ghost" aria-label="${tr('Mở bằng Face ID')}" onclick="unlockWithBiometric()">${faceIdIconSVG(24)}</button>`
     : '<span aria-hidden="true"></span>';
 
   screen.innerHTML = `
     <div class="lock-panel">
       <div class="lock-badge">${lockIconSVG(25)}</div>
-      <h2 class="lock-title">Tài Chính Cá Nhân</h2>
-      <p class="lock-sub">Nhập Passcode ${lockConfig.pinLength} số để mở khóa</p>
+      <h2 class="lock-title">${tr('Tài Chính Cá Nhân')}</h2>
+      <p class="lock-sub">${isEn() ? `Enter ${lockConfig.pinLength}-digit Passcode to unlock` : `Nhập Passcode ${lockConfig.pinLength} số để mở khóa`}</p>
       <div id="lock-pin-dots" class="pin-dots">${dotsHTML}</div>
       <p id="lock-error" class="lock-error">${escapeHtml(lockRuntime.errorMsg)}</p>
       ${canBio ? `
         <button type="button" id="btn-lock-bio" class="lock-bio-btn" onclick="unlockWithBiometric()">
           ${faceIdIconSVG(16)}
-          <span>Mở bằng Face ID</span>
+          <span>${tr('Mở bằng Face ID')}</span>
         </button>
       ` : ''}
       <div class="pin-keypad">
@@ -3028,7 +3341,7 @@ function startLockoutCountdown() {
       if (lockRuntime.isLocked) renderLockScreen();
       return;
     }
-    setLockError(`Nhập sai quá nhiều lần. Thử lại sau ${leftSec}s`);
+    setLockError(isEn() ? `Too many attempts. Retry in ${leftSec}s` : `Nhập sai quá nhiều lần. Thử lại sau ${leftSec}s`);
   };
   tick();
   lockRuntime.lockoutTimer = setInterval(tick, 1000);
@@ -3085,7 +3398,7 @@ async function verifyLockPin() {
   }
 
   const remain = 5 - lockRuntime.failedAttempts;
-  setLockError(`Passcode không đúng (còn ${remain} lần thử)`);
+  setLockError(isEn() ? `Wrong Passcode (${remain} tries left)` : `Passcode không đúng (còn ${remain} lần thử)`);
   setTimeout(() => {
     if (!lockRuntime.isLocked) return;
     lockRuntime.pinBuffer = '';
@@ -3097,11 +3410,11 @@ async function verifyLockPin() {
 
 async function registerBiometric() {
   if (!isBiometricSupportedSync()) {
-    return showToast('Face ID chỉ hoạt động trên HTTPS (sau khi deploy Vercel)');
+    return showToast(tr('Face ID chỉ hoạt động trên HTTPS (sau khi deploy Vercel)'));
   }
   const available = await checkPlatformBiometric();
   if (!available) {
-    return showToast('Thiết bị này chưa bật Face ID / Touch ID');
+    return showToast(tr('Thiết bị này chưa bật Face ID / Touch ID'));
   }
   if (lockRuntime.bioBusy) return;
   lockRuntime.bioBusy = true;
@@ -3112,7 +3425,7 @@ async function registerBiometric() {
       publicKey: {
         challenge: randomBytes(32),
         rp: {
-          name: 'Tài Chính Cá Nhân',
+          name: tr('Tài Chính Cá Nhân'),
           id: window.location.hostname
         },
         user: {
@@ -3135,20 +3448,20 @@ async function registerBiometric() {
     });
 
     if (!cred || !cred.rawId) {
-      showToast('Không thể kích hoạt Face ID');
+      showToast(tr('Không thể kích hoạt Face ID'));
       return;
     }
 
     lockConfig.credentialId = bytesToBase64Url(new Uint8Array(cred.rawId));
     lockConfig.biometricEnabled = true;
     saveLockConfig();
-    showToast('Đã bật mở khóa bằng Face ID');
+    showToast(tr('Đã bật mở khóa bằng Face ID'));
     openSecurityModal();
   } catch (err) {
     if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
-      showToast('Đã hủy xác thực Face ID');
+      showToast(tr('Đã hủy xác thực Face ID'));
     } else {
-      showToast('Không thể thiết lập Face ID trên trình duyệt này');
+      showToast(tr('Không thể thiết lập Face ID trên trình duyệt này'));
     }
   } finally {
     lockRuntime.bioBusy = false;
@@ -3159,7 +3472,7 @@ async function registerBiometric() {
 async function unlockWithBiometric() {
   if (!lockRuntime.isLocked || lockRuntime.bioBusy) return;
   if (!lockConfig.biometricEnabled || !lockConfig.credentialId || !isBiometricSupportedSync()) {
-    return setLockError('Hãy nhập Passcode để mở khóa');
+    return setLockError(tr('Hãy nhập Passcode để mở khóa'));
   }
   lockRuntime.bioBusy = true;
   suspendAutoLock(45000);
@@ -3186,7 +3499,7 @@ async function unlockWithBiometric() {
     }
   } catch (err) {
     if (lockRuntime.isLocked) {
-      setLockError('Chạm Face ID để thử lại hoặc nhập Passcode');
+      setLockError(tr('Chạm Face ID để thử lại hoặc nhập Passcode'));
     }
   } finally {
     lockRuntime.bioBusy = false;
@@ -3198,13 +3511,13 @@ async function unlockWithBiometric() {
 
 function toggleBiometricLock() {
   if (!lockConfig.enabled || !lockConfig.pinHash) {
-    return showToast('Hãy thiết lập Passcode trước khi bật Face ID');
+    return showToast(tr('Hãy thiết lập Passcode trước khi bật Face ID'));
   }
   if (lockConfig.biometricEnabled) {
     lockConfig.biometricEnabled = false;
     lockConfig.credentialId = '';
     saveLockConfig();
-    showToast('Đã tắt mở khóa bằng Face ID');
+    showToast(tr('Đã tắt mở khóa bằng Face ID'));
     openSecurityModal();
     return;
   }
@@ -3215,7 +3528,7 @@ function setAutoLockSec(sec) {
   if (![0, 60, 300].includes(sec)) return;
   lockConfig.autoLockSec = sec;
   saveLockConfig();
-  showToast(`Tự động khóa: ${getAutoLockLabel(sec)}`);
+  showToast(`${isEn() ? 'Auto-lock' : 'Tự động khóa'}: ${getAutoLockLabel(sec)}`);
   openSecurityModal();
 }
 
@@ -3226,26 +3539,26 @@ function openSecurityModal() {
   const bodyHTML = lockOn ? `
     <div class="sec-status-card">
       <div class="sec-status-row">
-        <span>Khóa Passcode</span>
-        <strong class="text-emerald">Đang bật (${lockConfig.pinLength} số)</strong>
+        <span>${tr('Khóa Passcode')}</span>
+        <strong class="text-emerald">${isEn() ? `On (${lockConfig.pinLength} digits)` : `Đang bật (${lockConfig.pinLength} số)`}</strong>
       </div>
       <div class="sec-status-row">
-        <span>Face ID / Touch ID</span>
-        <strong class="${lockConfig.biometricEnabled ? 'text-emerald' : ''}">${lockConfig.biometricEnabled ? 'Đang bật' : (bioSupported ? 'Chưa bật' : 'Cần HTTPS')}</strong>
+        <span>${tr('Face ID / Touch ID')}</span>
+        <strong class="${lockConfig.biometricEnabled ? 'text-emerald' : ''}">${lockConfig.biometricEnabled ? tr('Đang bật') : (bioSupported ? tr('Chưa bật') : tr('Cần HTTPS'))}</strong>
       </div>
       <div class="sec-status-row">
-        <span>Tự động khóa khi rời app</span>
+        <span>${tr('Tự động khóa khi rời app')}</span>
         <strong>${getAutoLockLabel(lockConfig.autoLockSec)}</strong>
       </div>
     </div>
 
     <div class="form-group">
-      <label class="form-label">Tự động khóa sau khi chuyển ứng dụng</label>
+      <label class="form-label">${tr('Tự động khóa sau khi chuyển ứng dụng')}</label>
       <div class="sec-timer-grid">
         ${[
-          { sec: 0, label: 'Ngay lập tức' },
-          { sec: 60, label: 'Sau 1 phút' },
-          { sec: 300, label: 'Sau 5 phút' }
+          { sec: 0, label: tr('Ngay lập tức') },
+          { sec: 60, label: tr('Sau 1 phút') },
+          { sec: 300, label: tr('Sau 5 phút') }
         ].map(opt => `
           <button type="button" class="sec-timer-btn ${lockConfig.autoLockSec === opt.sec ? 'active' : ''}" onclick="setAutoLockSec(${opt.sec})">${opt.label}</button>
         `).join('')}
@@ -3253,18 +3566,18 @@ function openSecurityModal() {
     </div>
 
     <button type="button" class="settings-btn ${lockConfig.biometricEnabled ? 'pill-slate' : 'pill-blue'}" onclick="toggleBiometricLock()">
-      <span>${lockConfig.biometricEnabled ? 'Tắt mở khóa bằng Face ID' : 'Bật mở khóa bằng Face ID (Passkey)'}</span>
+      <span>${lockConfig.biometricEnabled ? tr('Tắt mở khóa bằng Face ID') : tr('Bật mở khóa bằng Face ID (Passkey)')}</span>
       <span>${lockConfig.biometricEnabled ? '✕' : '›'}</span>
     </button>
     <button type="button" class="settings-btn pill-slate" onclick="openPinSetupModal('change')">
-      <span>Đổi Passcode (4 hoặc 6 số)</span>
+      <span>${tr('Đổi Passcode (4 hoặc 6 số)')}</span>
       <span>›</span>
     </button>
     <button type="button" class="settings-btn pill-amber" onclick="lockApp(true)">
-      <span>Khóa ứng dụng ngay</span>
+      <span>${tr('Khóa ứng dụng ngay')}</span>
       <span>🔒</span>
     </button>
-    <button type="button" class="btn-danger" onclick="openPinSetupModal('disable')">Tắt khóa bảo mật</button>
+    <button type="button" class="btn-danger" onclick="openPinSetupModal('disable')">${tr('Tắt khóa bảo mật')}</button>
   ` : `
     <div class="info-box">
       <strong>Bảo vệ dữ liệu cá nhân:</strong> Thiết lập mã <strong>Passcode 4 hoặc 6 số</strong> (lưu dạng băm SHA-256 trên máy, hoạt động 100% offline). Sau khi bật Passcode, bạn có thể kích hoạt thêm <strong>Face ID</strong> trên iPhone.
@@ -3272,14 +3585,14 @@ function openSecurityModal() {
     <p style="margin:0 0 14px;font-size:12px;line-height:1.5;color:var(--muted);">
       Lưu ý: Passcode lưu cục bộ trên thiết bị này. Hãy sao lưu file JSON định kỳ để không mất dữ liệu nếu quên mã.
     </p>
-    <button type="button" class="btn-primary" onclick="openPinSetupModal('enable')">Thiết lập Passcode</button>
+    <button type="button" class="btn-primary" onclick="openPinSetupModal('enable')">${tr('Thiết lập Passcode')}</button>
   `;
 
   openModal(`
     <div class="modal-head">
       <div>
-        <h3 class="modal-title">Khóa bảo mật</h3>
-        <p style="margin:2px 0 0;font-size:11px;color:var(--muted);">Passcode & Face ID trên thiết bị</p>
+        <h3 class="modal-title">${tr('Khóa bảo mật')}</h3>
+        <p style="margin:2px 0 0;font-size:11px;color:var(--muted);">${tr('Passcode & Face ID trên thiết bị')}</p>
       </div>
       <button type="button" class="close-btn" onclick="openSettingsModal()">×</button>
     </div>
@@ -3298,7 +3611,7 @@ function setPinSetupLength(len) {
     if (!el) return;
     el.maxLength = lockRuntime.setupPinLen;
     el.value = el.value.replace(/[^0-9]/g, '').slice(0, lockRuntime.setupPinLen);
-    el.placeholder = `Nhập ${lockRuntime.setupPinLen} chữ số`;
+    el.placeholder = `${isEn() ? `Enter ${lockRuntime.setupPinLen} digits` : `Nhập ${lockRuntime.setupPinLen} chữ số`}`;
   });
 }
 
@@ -3309,31 +3622,31 @@ function openPinSetupModal(mode = 'enable') {
   lockRuntime.setupPinLen = isChange ? lockConfig.pinLength : 4;
 
   const title = isEnable
-    ? 'Thiết lập Passcode'
-    : (isChange ? 'Đổi Passcode' : 'Tắt khóa bảo mật');
+    ? tr('Thiết lập Passcode')
+    : (isChange ? tr('Đổi Passcode') : tr('Tắt khóa bảo mật'));
 
   const currentFieldHTML = (isChange || isDisable) ? `
     <div class="form-group">
-      <label class="form-label">Passcode hiện tại (${lockConfig.pinLength} số)</label>
+      <label class="form-label">${isEn() ? `Current Passcode (${lockConfig.pinLength} digits)` : `Passcode hiện tại (${lockConfig.pinLength} số)`}</label>
       <input type="password" id="sec-pin-current" class="form-input pin-setup-input tabular-nums" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="${lockConfig.pinLength}" placeholder="Nhập ${lockConfig.pinLength} chữ số" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,${lockConfig.pinLength})" />
     </div>
   ` : '';
 
   const newFieldsHTML = !isDisable ? `
     <div class="form-group">
-      <label class="form-label">Độ dài Passcode</label>
+      <label class="form-label">${tr('Độ dài Passcode')}</label>
       <div class="cat-kind-switch" style="margin-bottom:0;">
-        <button type="button" data-pin-len="4" class="tx-type-btn ${lockRuntime.setupPinLen === 4 ? 'active' : ''}" onclick="setPinSetupLength(4)">4 số</button>
-        <button type="button" data-pin-len="6" class="tx-type-btn ${lockRuntime.setupPinLen === 6 ? 'active' : ''}" onclick="setPinSetupLength(6)">6 số</button>
+        <button type="button" data-pin-len="4" class="tx-type-btn ${lockRuntime.setupPinLen === 4 ? 'active' : ''}" onclick="setPinSetupLength(4)">${tr('4 số')}</button>
+        <button type="button" data-pin-len="6" class="tx-type-btn ${lockRuntime.setupPinLen === 6 ? 'active' : ''}" onclick="setPinSetupLength(6)">${tr('6 số')}</button>
       </div>
     </div>
     <div class="form-group">
-      <label class="form-label">${isChange ? 'Passcode mới' : 'Nhập Passcode'}</label>
-      <input type="password" id="sec-pin-new" class="form-input pin-setup-input tabular-nums" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="${lockRuntime.setupPinLen}" placeholder="Nhập ${lockRuntime.setupPinLen} chữ số" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,lockRuntime.setupPinLen)" />
+      <label class="form-label">${isChange ? tr('Passcode mới') : tr('Nhập Passcode')}</label>
+      <input type="password" id="sec-pin-new" class="form-input pin-setup-input tabular-nums" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="${lockRuntime.setupPinLen}" placeholder="${isEn() ? `Enter ${lockRuntime.setupPinLen} digits` : `Nhập ${lockRuntime.setupPinLen} chữ số`}" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,lockRuntime.setupPinLen)" />
     </div>
     <div class="form-group">
-      <label class="form-label">Nhập lại Passcode</label>
-      <input type="password" id="sec-pin-confirm" class="form-input pin-setup-input tabular-nums" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="${lockRuntime.setupPinLen}" placeholder="Nhập lại ${lockRuntime.setupPinLen} chữ số" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,lockRuntime.setupPinLen)" />
+      <label class="form-label">${tr('Nhập lại Passcode')}</label>
+      <input type="password" id="sec-pin-confirm" class="form-input pin-setup-input tabular-nums" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="${lockRuntime.setupPinLen}" placeholder="${isEn() ? `Re-enter ${lockRuntime.setupPinLen} digits` : `Nhập lại ${lockRuntime.setupPinLen} chữ số`}" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,lockRuntime.setupPinLen)" />
     </div>
   ` : `
     <p style="margin:0 0 12px;font-size:12.5px;line-height:1.5;color:var(--muted);">
@@ -3350,7 +3663,7 @@ function openPinSetupModal(mode = 'enable') {
       ${currentFieldHTML}
       ${newFieldsHTML}
       <button type="submit" class="${isDisable ? 'btn-danger' : 'btn-primary'}" style="${isDisable ? 'margin-top:4px;padding:13px;font-size:13.5px;' : ''}">
-        ${isEnable ? 'Lưu Passcode' : (isChange ? 'Cập nhật Passcode' : 'Xác nhận tắt khóa')}
+        ${isEnable ? tr('Lưu Passcode') : (isChange ? tr('Cập nhật Passcode') : tr('Xác nhận tắt khóa'))}
       </button>
     </form>
   `);
@@ -3365,14 +3678,14 @@ function openPinSetupModal(mode = 'enable') {
       }
       const curHash = await hashPin(curVal, lockConfig.pinSalt);
       if (curHash !== lockConfig.pinHash) {
-        return showToast('Passcode hiện tại không đúng');
+        return showToast(tr('Passcode hiện tại không đúng'));
       }
     }
 
     if (isDisable) {
       lockConfig = { ...DEFAULT_LOCK_CONFIG };
       saveLockConfig();
-      showToast('Đã tắt khóa bảo mật');
+      showToast(tr('Đã tắt khóa bảo mật'));
       openSecurityModal();
       return;
     }
@@ -3385,7 +3698,7 @@ function openPinSetupModal(mode = 'enable') {
       return showToast(`Passcode phải gồm đúng ${targetLen} chữ số`);
     }
     if (newVal !== confirmVal) {
-      return showToast('Passcode nhập lại chưa khớp');
+      return showToast(tr('Passcode nhập lại chưa khớp'));
     }
 
     const salt = randomHex(16);
@@ -3397,7 +3710,7 @@ function openPinSetupModal(mode = 'enable') {
     lockRuntime.unlockedOnce = true;
     saveLockConfig();
 
-    showToast(isEnable ? 'Đã bật khóa Passcode' : 'Đã đổi Passcode thành công');
+    showToast(isEnable ? tr('Đã bật khóa Passcode') : tr('Đã đổi Passcode thành công'));
     openSecurityModal();
   });
 }
@@ -3452,6 +3765,7 @@ document.getElementById('btn-quick-add').addEventListener('click', () => openQui
 document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
 document.getElementById('btn-quick-lock').addEventListener('click', () => lockApp(true));
 
+applyStaticI18n();
 loadLockConfigSync();
 syncQuickLockButton();
 if (lockConfig.enabled && lockConfig.pinHash) {
